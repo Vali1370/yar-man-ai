@@ -56,6 +56,7 @@ Java_com_dubfa_ai_WhisperNative_transcribe(JNIEnv * env, jobject, jfloatArray au
     p.print_timestamps = false;
     p.print_special = false;
     p.language = (lang == "auto") ? nullptr : lang.c_str();
+    p.detect_language = (lang == "auto");
 
     const int rc = whisper_full(g_context, p, samples, count);
     env->ReleaseFloatArrayElements(audio, samples, JNI_ABORT);
