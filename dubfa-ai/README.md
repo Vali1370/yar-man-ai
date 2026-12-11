@@ -13,7 +13,7 @@ DUBFA is being developed as a **phone-only, offline-first Android app** for Pers
 ## What is not finished
 
 This is **not yet a complete dubbing app**. The following remain:
-- on-device translation into Persian (SMaLL-100 int8 ONNX is the current candidate; not integrated. Its required model/tokenizer payload is about 609 MB, and the published Android Kotlin example is explicitly reference-only, so it must be adapted and benchmarked before being treated as working);
+- on-device translation into Persian (a pinned, resumable SMaLL-100 int8 model installer and an initial Kotlin ONNX adapter have been added; the model is not yet connected to the UI or runtime-validated on POCO F4. The model/tokenizer payload is about 609 MB, so the user must explicitly install it over the Internet first);
 - speaker diarization and editable speaker-to-voice assignment;
 - multiple suitable Persian voices, including male voices (Tiny-Ava's currently integrated Persian voices are Parisa and Mana, both female);
 - per-segment TTS, timing adjustment, background-audio mixing and MP4 muxing;
@@ -29,6 +29,6 @@ For the phone-only design, milestone status, device limits, model licenses and t
 
 ## Privacy and licensing
 
-The Android app has no Internet permission; runtime audio/video processing is local. Model downloads happen during APK creation, not during inference. Tiny-Ava source code is Apache-2.0 and its model weights are CC BY 4.0; whisper.cpp is MIT-licensed. Attribution notices are in [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES/).
+The app requests Internet access only to support an explicit first-run download of the optional SMaLL-100 translation model. Downloads are pinned to immutable model revision `a0d8498bbf489866eeff5e53b53f6997d2b299db` and support resuming partial files. After installation, inference is designed to run locally without a network connection. Whisper and Tiny-Ava assets are still packaged at APK build time. Tiny-Ava source code is Apache-2.0 and its model weights are CC BY 4.0; whisper.cpp is MIT-licensed. Attribution notices are in [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES/).
 
 Only process videos you own or are authorized to dub. Do not clone an identifiable person's voice without their explicit consent.
