@@ -59,6 +59,12 @@ class MainActivity : ComponentActivity() {
                     var ttsStatus by remember { mutableStateOf("برای آزمایش موتور صدا، یک جمله فارسی وارد کن.") }
                     var ttsBusy by remember { mutableStateOf(false) }
                     var generatedWav by remember { mutableStateOf<File?>(null) }
+                    var asrAudio by remember { mutableStateOf<FloatArray?>(null) }
+                    var asrFileName by remember { mutableStateOf("") }
+                    var asrLanguage by remember { mutableStateOf("auto") }
+                    var asrText by remember { mutableStateOf("") }
+                    var asrStatus by remember { mutableStateOf("برای آزمایش تشخیص گفتار، فایل WAV انتخاب کن.") }
+                    var asrBusy by remember { mutableStateOf(false) }
                     val saveWavLauncher = rememberLauncherForActivityResult(
                         ActivityResultContracts.CreateDocument("audio/wav")
                     ) { destination ->
@@ -72,6 +78,36 @@ class MainActivity : ComponentActivity() {
                             } catch (e: Exception) {
                                 ttsStatus = "ذخیره فایل ناموفق بود: " + (e.message ?: "خطای ناشناخته")
                             }
+                        }
+                    }
+
+                    val audioPicker = rememberLauncherForActivityResult(
+                        ActivityResultContracts.OpenDocument()
+                    ) { uri ->
+                        if (uri != null) {
+                            asrBusy = true
+                            asrStatus = "در حال خواندن WAV..."
+                            Thread {
+                                try {
+                                    val audio = contentResolver.openInputStream(uri)?.use { WavPcmReader.read16kMono(it) }
+                                        ?: throw IllegalStateException("فایل باز نشد.")
+                                    val name = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+                                        if (it.moveToFirst()) it.getString(0) else "audio.wav"
+                                    } ?: "audio.wav"
+                                    runOnUiThread {
+                                        asrAudio = audio
+                                        asrFileName = name
+                                        asrBusy = false
+                                        asrStatus = "فایل آماده است: %.1f ثانیه صوت.".format(Locale.US, audio.size / 16000.0)
+                                    }
+                                } catch (e: Exception) {
+                                    runOnUiThread {
+                                        asrAudio = null
+                                        asrBusy = false
+                                        asrStatus = "خواندن WAV ناموفق بود: " + (e.message ?: "خطای ناشناخته")
+                                    }
+                                }
+                            }.start()
                         }
                     }
 
@@ -113,9 +149,9 @@ class MainActivity : ComponentActivity() {
                                 .verticalScroll(rememberScrollState()).padding(20.dp),
                             verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
-                            Text("آزمایش سازگاری روی POCO F4", style = MaterialTheme.typography.headlineSmall)
+                            Text("DUBFA AI • پردازش روی گوشی", style = MaterialTheme.typography.headlineSmall)
                             Text(
-                                "این نسخه هنوز موتور دوبله را اجرا نمی‌کند. فعلاً مشخصات گوشی و فایل ویدئو را بدون آپلود به سرور بررسی می‌کند.",
+                                "پردازش‌ها محلی و بدون ارسال فایل به سرور انجام می‌شوند. این نسخه شامل آزمایش صداسازی فارسی و تشخیص گفتار آفلاین است.",
                                 style = MaterialTheme.typography.bodyMedium
                             )
                             ElevatedCard {
@@ -213,9 +249,77 @@ class MainActivity : ComponentActivity() {
                                     Text(ttsStatus, color = MaterialTheme.colorScheme.secondary)
                                 }
                             }
+                            ElevatedCard {
+                                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text("تشخیص گفتار آفلاین (Whisper tiny)", style = MaterialTheme.typography.titleMedium)
+                                    Text("در این مرحله ورودی آزمایش WAV با فرمت PCM 16-bit است. مدل چندزبانه روی خود گوشی اجرا می‌شود.")
+                                    OutlinedButton(
+                                        onClick = { audioPicker.launch(arrayOf("audio/wav", "audio/x-wav")) },
+                                        enabled = !asrBusy,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) { Text(if (asrFileName.isBlank()) "انتخاب فایل صوتی WAV" else "فایل: $asrFileName") }
+                                    OutlinedTextField(
+                                        value = asrLanguage,
+                                        onValueChange = { asrLanguage = it.trim().lowercase(Locale.ROOT) },
+                                        label = { Text("زبان: auto یا en / hi / tr") },
+                                        supportingText = { Text("auto برای تشخیص خودکار؛ en انگلیسی، hi هندی، tr ترکی") },
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    Button(
+                                        onClick = {
+                                            val samples = asrAudio
+                                            if (samples == null) {
+                                                asrStatus = "ابتدا فایل WAV انتخاب کن."
+                                            } else {
+                                                asrBusy = true
+                                                asrStatus = "در حال بارگذاری مدل و تشخیص گفتار روی گوشی..."
+                                                Thread {
+                                                    try {
+                                                        val model = File(filesDir, "ggml-tiny.bin")
+                                                        if (!model.exists() || model.length() < 70L * 1024L * 1024L) {
+                                                            assets.open("models/ggml-tiny.bin").use { input ->
+                                                                model.outputStream().use { output -> input.copyTo(output) }
+                                                            }
+                                                        }
+                                                        if (!WhisperNative.loadModel(model.absolutePath)) {
+                                                            throw IllegalStateException("بارگذاری مدل Whisper ناموفق بود.")
+                                                        }
+                                                        val language = asrLanguage.ifBlank { "auto" }
+                                                        val result = WhisperNative.transcribe(samples, language)
+                                                        if (result.startsWith("ERROR:")) throw IllegalStateException(result.removePrefix("ERROR:").trim())
+                                                        runOnUiThread {
+                                                            asrText = result
+                                                            asrBusy = false
+                                                            asrStatus = if (result.isBlank()) "متنی شناسایی نشد." else "تشخیص گفتار تمام شد."
+                                                        }
+                                                    } catch (e: Exception) {
+                                                        runOnUiThread {
+                                                            asrBusy = false
+                                                            asrStatus = "خطای تشخیص گفتار: " + (e.message ?: e.javaClass.simpleName)
+                                                        }
+                                                    }
+                                                }.start()
+                                            }
+                                        },
+                                        enabled = !asrBusy && asrAudio != null,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) { Text(if (asrBusy) "در حال پردازش..." else "شروع تشخیص گفتار") }
+                                    if (asrBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                                    OutlinedTextField(
+                                        value = asrText,
+                                        onValueChange = { asrText = it },
+                                        label = { Text("متن تشخیص‌داده‌شده با زمان‌بندی") },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        minLines = 4,
+                                        maxLines = 10
+                                    )
+                                    Text(asrStatus, color = MaterialTheme.colorScheme.secondary)
+                                }
+                            }
                             Text(status, color = MaterialTheme.colorScheme.secondary)
                             Text(
-                                "هدف مرحله اول: اجرای تشخیص گفتار و صداسازی فارسی برای کلیپ‌های کوتاه، کاملاً روی گوشی. سپس اضافه‌کردن ترجمه آفلاین و تشخیص چند گوینده.",
+                                "محدودیت فعلی: تشخیص گفتار در این بیلد برای فایل WAV آزمایشی است؛ استخراج صدای ویدئو، ترجمه، جداسازی گوینده‌ها و خروجی MP4 هنوز در مراحل بعدی قرار دارند.",
                                 style = MaterialTheme.typography.bodySmall
                             )
                         }
