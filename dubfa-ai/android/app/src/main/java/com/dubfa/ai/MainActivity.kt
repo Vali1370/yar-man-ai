@@ -3,6 +3,10 @@ package com.dubfa.ai
 import android.app.ActivityManager
 import android.content.Context
 import android.media.MediaMetadataRetriever
+import android.media.MediaPlayer
+import java.io.File
+import com.oncillaai.tinyava.engine.TinyAvaEngine
+import com.oncillaai.tinyava.data.SettingsState
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -51,6 +55,25 @@ class MainActivity : ComponentActivity() {
                     var videoReport by remember { mutableStateOf<VideoReport?>(null) }
                     var status by remember { mutableStateOf("برای شروع، یک کلیپ کوتاه انتخاب کنید.") }
                     var inspecting by remember { mutableStateOf(false) }
+                    var ttsText by remember { mutableStateOf("سلام! این یک آزمایش صداسازی فارسی است.") }
+                    var ttsStatus by remember { mutableStateOf("برای آزمایش موتور صدا، یک جمله فارسی وارد کن.") }
+                    var ttsBusy by remember { mutableStateOf(false) }
+                    var generatedWav by remember { mutableStateOf<File?>(null) }
+                    val saveWavLauncher = rememberLauncherForActivityResult(
+                        ActivityResultContracts.CreateDocument("audio/wav")
+                    ) { destination ->
+                        val source = generatedWav
+                        if (destination != null && source != null) {
+                            try {
+                                contentResolver.openOutputStream(destination)?.use { output ->
+                                    source.inputStream().use { input -> input.copyTo(output) }
+                                }
+                                ttsStatus = "فایل WAV ذخیره شد."
+                            } catch (e: Exception) {
+                                ttsStatus = "ذخیره فایل ناموفق بود: " + (e.message ?: "خطای ناشناخته")
+                            }
+                        }
+                    }
 
                     val picker = rememberLauncherForActivityResult(
                         ActivityResultContracts.OpenDocument()
@@ -120,6 +143,74 @@ class MainActivity : ComponentActivity() {
                                         InfoLine("مدت", report.durationSeconds?.let { formatDuration(it) } ?: "نامشخص")
                                         InfoLine("حجم", report.sizeBytes?.let { formatBytes(it) } ?: "نامشخص")
                                     }
+                                }
+                            }
+                            ElevatedCard {
+                                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text("آزمایش صداسازی فارسی آفلاین", style = MaterialTheme.typography.titleMedium)
+                                    Text("این آزمایش فقط متن را به گفتار تبدیل می‌کند؛ هنوز دوبله و ترجمه ویدئو نیست.")
+                                    OutlinedTextField(
+                                        value = ttsText,
+                                        onValueChange = { ttsText = it },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        label = { Text("متن فارسی") },
+                                        minLines = 2
+                                    )
+                                    Button(
+                                        onClick = {
+                                            ttsBusy = true
+                                            ttsStatus = "در حال بارگذاری مدل و ساخت صدا روی گوشی..."
+                                            Thread {
+                                                try {
+                                                    val engine = TinyAvaEngine.getInstance(applicationContext)
+                                                    engine.ensureLoaded()
+                                                    val samples = engine.synthesizeSentence(ttsText, SettingsState())
+                                                    if (samples.isEmpty()) throw IllegalStateException("مدل صدای خروجی تولید نکرد.")
+                                                    val output = File(cacheDir, "dubfa-tts-test.wav")
+                                                    engine.writeWavFile(samples, output)
+                                                    runOnUiThread {
+                                                        generatedWav = output
+                                                        ttsBusy = false
+                                                        ttsStatus = "نمونه WAV آماده است (" + (samples.size / TinyAvaEngine.SAMPLE_RATE) + " ثانیه)."
+                                                    }
+                                                } catch (e: Exception) {
+                                                    runOnUiThread {
+                                                        ttsBusy = false
+                                                        ttsStatus = "خطا در صداسازی: " + (e.message ?: e.javaClass.simpleName)
+                                                    }
+                                                }
+                                            }.start()
+                                        },
+                                        enabled = !ttsBusy && ttsText.isNotBlank(),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) { Text(if (ttsBusy) "در حال پردازش..." else "ساخت نمونهٔ صوتی") }
+                                    if (ttsBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        OutlinedButton(
+                                            onClick = {
+                                                val file = generatedWav
+                                                if (file != null) Thread {
+                                                    try {
+                                                        val player = MediaPlayer()
+                                                        player.setDataSource(file.absolutePath)
+                                                        player.prepare()
+                                                        player.setOnCompletionListener { it.release() }
+                                                        player.start()
+                                                    } catch (e: Exception) {
+                                                        runOnUiThread { ttsStatus = "پخش ناموفق بود: " + e.message }
+                                                    }
+                                                }.start()
+                                            },
+                                            enabled = generatedWav != null,
+                                            modifier = Modifier.weight(1f)
+                                        ) { Text("پخش نمونه") }
+                                        OutlinedButton(
+                                            onClick = { saveWavLauncher.launch("dubfa-test.wav") },
+                                            enabled = generatedWav != null,
+                                            modifier = Modifier.weight(1f)
+                                        ) { Text("ذخیره WAV") }
+                                    }
+                                    Text(ttsStatus, color = MaterialTheme.colorScheme.secondary)
                                 }
                             }
                             Text(status, color = MaterialTheme.colorScheme.secondary)
