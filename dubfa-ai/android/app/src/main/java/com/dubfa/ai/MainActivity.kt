@@ -279,7 +279,11 @@ class MainActivity : ComponentActivity() {
                                                         if (!WhisperNative.loadModel(model.absolutePath)) {
                                                             throw IllegalStateException("بارگذاری مدل Whisper ناموفق بود.")
                                                         }
-                                                        val result = WhisperNative.transcribe(samples, languageChoice)
+                                                        val result = try {
+                                                            WhisperNative.transcribe(samples, languageChoice)
+                                                        } finally {
+                                                            WhisperNative.release()
+                                                        }
                                                         if (result.startsWith("ERROR:")) throw IllegalStateException(result.removePrefix("ERROR:").trim())
                                                         runOnUiThread {
                                                             asrText = result
@@ -326,7 +330,11 @@ class MainActivity : ComponentActivity() {
                                                         if (!WhisperNative.loadModel(model.absolutePath)) {
                                                             throw IllegalStateException("بارگذاری مدل Whisper ناموفق بود.")
                                                         }
-                                                        val result = WhisperNative.transcribe(samples, languageChoice)
+                                                        val result = try {
+                                                            WhisperNative.transcribe(samples, languageChoice)
+                                                        } finally {
+                                                            WhisperNative.release()
+                                                        }
                                                         if (result.startsWith("ERROR:")) throw IllegalStateException(result.removePrefix("ERROR:").trim())
                                                         runOnUiThread {
                                                             asrText = result
