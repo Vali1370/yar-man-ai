@@ -75,3 +75,21 @@ Free hosted notebook GPU sessions are not the core architecture and cannot be tr
 ## Cost definition
 
 The app and model stack are intended to avoid subscription/API/server charges. Initial APK/model downloads still use internet data; storage, battery and electricity are the user's own device costs.
+
+
+## TTS integration audit (2026-12-11)
+
+The upstream `mallahyari/tiny-ava` Android implementation was inspected before porting. It provides an ONNX Runtime Kotlin engine and supporting Persian/English text processing. Relevant source files include `TinyAvaEngine.kt`, `PersianPhonemeMapper.kt`, `PersianKeyboardPhonemes.kt`, `PersianTextNormalizer.kt`, `EnglishPhonemizer.kt`, `LanguageSpanSplitter.kt`, and `SonicTimeStretch.kt`. The engine expects these packaged assets:
+
+- `models/g2p_encoder.onnx` — 3,459,754 bytes
+- `models/g2p_decoder.onnx` — 5,305,604 bytes
+- `models/tiny-ava-v2.onnx` — 36,034,045 bytes
+- `models/en/lexicon_en.tsv` — 3,454,357 bytes
+
+Total model/lexicon payload: 48,253,760 bytes (~46.0 MiB), before APK compression and app code. The upstream Android project uses `com.microsoft.onnxruntime:onnxruntime-android:1.20.0`, Java 17 and minSdk 26. The existing DUBFA app is also Java 17/minSdk 26, so the baseline is compatible; the ONNX dependency and model assets have not yet been added to DUBFA.
+
+Important scope limitation: Tiny-Ava is a TTS engine, not a dubbing pipeline. It does not provide speech recognition, Turkish/Hindi translation into Persian, speaker diarization, dialogue separation, or video muxing. The exposed Persian voices documented in its app are Parisa and Mana (both female); it does not meet the requirement for multiple distinct Persian male/female character voices. English input support in its Android code is not equivalent to translation from English to Persian.
+
+Before shipping any port, retain upstream license notices and model attribution. Upstream code is Apache-2.0; the model weights are CC BY 4.0. Validate the exact model card and distribution terms again when pinning a release. The Android engine has not yet been integrated, built, or benchmarked on the POCO F4. A successful Gradle build alone will not count as a device inference test.
+
+Next implementation gate: port the minimal engine and its required helper classes, pin ONNX Runtime, add model assets through a reproducible checksum-verified build step, expose a short Persian text-to-WAV self-test, and only then benchmark latency, peak memory, and thermal behavior on the POCO F4. Keep this isolated from the future ASR/translation/diarization/video stages.
