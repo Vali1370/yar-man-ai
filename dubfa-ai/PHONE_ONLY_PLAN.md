@@ -58,7 +58,7 @@ The compatibility screen and video metadata picker build. User has installed and
 Tiny-Ava v2 engine/helpers, ONNX Runtime 1.20.0, checksum-verified model download/packaging, license attribution, and a Persian text-to-WAV/play/save test UI are in the source tree. The UI build passed (run 48765973071), and the ARM64-only build passed (run 48766455397). The verified ARM64 APK is 81,343,665 bytes (~77.6 MiB), with only `lib/arm64-v8a` native libraries and all four model assets present. User confirms that Persian text-to-speech generation/playback works on the POCO F4. Remaining validation: export, pronunciation edge cases, long-text reliability, latency, peak memory and thermals.
 
 ### M2 — Offline source transcription (JNI/UI added; build and device test pending)
-A native JNI bridge now wraps pinned whisper.cpp v1.9.6, and the Android UI can load a bundled multilingual tiny model and transcribe a selected PCM16 WAV file after conversion to 16 kHz mono. The native build is running in GitHub Actions. This is a controlled ASR test harness, not yet video-audio extraction: WAV only, no chunked long-file support, and no persistence of editable transcript segments yet. Acceptance tests on POCO F4: 30–60 seconds each of English, Hindi and Turkish; compare timestamps, latency, peak memory, heat and transcription quality.
+A native JNI bridge now wraps pinned whisper.cpp v1.9.6. The app can transcribe a PCM16 WAV file or decode the selected video's audio track locally with Android MediaExtractor/MediaCodec, downmix/resample to 16 kHz mono, and run multilingual tiny. Initial video-audio test is capped at 180 seconds and decoded PCM is bounded; this is not yet a resumable/chunked long-video pipeline. The native Android build for the current video-input changes is running in GitHub Actions. Acceptance tests on POCO F4: 30–60 seconds each of English, Hindi and Turkish; compare timestamps, latency, peak memory, heat and transcription quality.
 
 ### M3 — Transcript editor and translation adapter
 Persist timestamped segments, allow manual correction and select a license-cleared on-device Persian translation model only after device benchmarks.
@@ -129,3 +129,8 @@ The user reports that the Persian TTS self-test produced playable audio on the P
 ## M3 translation model screening (2026-12-11)
 
 SMaLL-100 int8 ONNX is the current translation candidate because its model card explicitly lists `fa`, `en`, `hi`, and `tr` among its 100 languages and describes direct any-to-any translation. The deployment payload is about 609 MB (274 MB encoder + 307 MB merged decoder + tokenizer metadata). The same model card labels the Android sample as a reference implementation; Flutter is the listed verified client implementation. Thus it is a candidate, not an integrated or benchmarked Android model. On the POCO F4, unload Whisper before translation and measure actual peak memory/latency; consider optional on-demand download rather than embedding this in the APK.
+
+
+## Video audio extraction implementation (2026-12-11)
+
+Added `VideoAudioDecoder.kt` to locate the first audio track, decode it with Android `MediaCodec`, downmix mono/stereo PCM, and linearly resample to 16 kHz for Whisper. The initial test UI can run this on the currently selected video, with a 180-second ceiling and a 64 MiB decoded-audio bound to protect the handset. This implementation is an initial test path; it does not yet support long-form chunking, pause/resume, background foreground-service processing or final MP4 encoding.
