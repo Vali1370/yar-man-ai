@@ -41,6 +41,7 @@ object WavPcmReader {
         }
         val frameCount = dataSize / (2 * channels)
         require(frameCount > 0) { "داده صوتی خالی است." }
+        require(frameCount.toLong() <= sampleRate.toLong() * 180L) { "برای آزمایش روی گوشی، فایل WAV باید حداکثر ۳ دقیقه باشد." }
         val mono = FloatArray(frameCount)
         var p = dataOffset
         for (i in 0 until frameCount) {
