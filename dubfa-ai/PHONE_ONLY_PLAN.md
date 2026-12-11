@@ -10,7 +10,7 @@ The user has only an Android phone and requires zero recurring costs. DUBFA's ta
 - The current app shows Android/device information and lets the user select a video and inspect its name, size and duration.
 - Tiny-Ava v2 Kotlin/ONNX TTS engine source and its Persian/English text helpers have now been ported into the Android app; ONNX Runtime 1.20.0 is pinned.
 - GitHub Actions downloads the three ONNX model files and English lexicon, verifies each against the upstream Git blob SHA-1, and packages them in the APK. The build with model assets completed successfully (run 48765682933).
-- A Persian text-to-WAV generation, playback and Save WAV test panel has been added to the app. Its follow-up APK build is pending; inference has not yet been tested on the POCO F4.
+- A Persian text-to-WAV generation, playback and Save WAV test panel has been added. The UI build passed (run 48765973071); an ARM64-only build also passed (run 48766455397). The verified APK is 81,343,665 bytes (~77.6 MiB). Inference has not yet been tested on the POCO F4.
 - The app still does **not** perform transcription, translation, diarization, audio mixing or MP4 dubbing.
 - The Android manifest does not request Internet permission. APK/model downloads are performed separately by the user for now.
 - The backend pipeline remains a placeholder and is not used by the phone-only app.
@@ -53,8 +53,8 @@ A full two-hour multilingual, multi-speaker, natural Persian dubbing pipeline is
 ### M0 — Device compatibility (APK build complete; handset test pending)
 Show Android version, ABI, RAM class, free storage and inspect a selected video. Build verified in GitHub Actions; installation and operation on the actual POCO F4 still need user-side testing.
 
-### M1 — Offline Persian TTS (engine ported; handset test pending)
-Tiny-Ava v2 engine/helpers, ONNX Runtime 1.20.0, checksum-verified model download/packaging, license attribution, and a Persian text-to-WAV/play/save test UI are now in the source tree. Build passed with the model assets (run 48765682933); the UI follow-up build is pending. Next: install on POCO F4 and verify inference, WAV playback/export, pronunciation, latency, peak memory and thermals.
+### M1 — Offline Persian TTS (APK built; handset test pending)
+Tiny-Ava v2 engine/helpers, ONNX Runtime 1.20.0, checksum-verified model download/packaging, license attribution, and a Persian text-to-WAV/play/save test UI are in the source tree. The UI build passed (run 48765973071), and the ARM64-only build passed (run 48766455397). The verified ARM64 APK is 81,343,665 bytes (~77.6 MiB), with only `lib/arm64-v8a` native libraries and all four model assets present. Next: install on POCO F4 and verify inference, WAV playback/export, pronunciation, latency, peak memory and thermals.
 
 ### M2 — Offline source transcription
 Integrate whisper.cpp Android tiny/base model; transcribe a 30–60 second English/Hindi/Turkish clip with timestamps.
@@ -105,3 +105,11 @@ Next implementation gate: port the minimal engine and its required helper classe
 - Added an in-app Persian sample text field with local synthesis, playback, and Android Create Document WAV export.
 - First APK build including all four verified model assets passed (Actions run 48765682933; artifact archive 85,035,623 bytes). A second build after adding the UI is pending.
 - No POCO F4 inference test has yet been reported. Do not mark TTS complete until the user runs the APK and confirms audible output and acceptable speed/memory/temperature.
+
+
+## ARM64 APK verification (2026-12-11)
+
+- GitHub Actions run `48766455397` completed successfully; artifact `16513742238`.
+- Downloaded APK: `app-debug.apk`, 81,343,665 bytes; SHA-256 `401e649548d5ca714371c35087423c7642214b426492f84afe20c16857a25615`.
+- APK inspection confirms the ONNX Runtime native libraries are packaged only for `arm64-v8a`, and all four expected Tiny-Ava model/lexicon assets are present with their expected byte sizes.
+- This confirms build/package integrity, not successful on-device inference. The user must install and run the Persian TTS self-test on the POCO F4 before M1 can be considered validated.
