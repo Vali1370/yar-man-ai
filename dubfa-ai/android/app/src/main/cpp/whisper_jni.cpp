@@ -9,6 +9,7 @@
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, TAG, __VA_ARGS__)
 
 static whisper_context * g_context = nullptr;
+static std::string g_model_path;
 static std::mutex g_mutex;
 
 static std::string escape_text(const char * value) {
@@ -27,12 +28,19 @@ Java_com_dubfa_ai_WhisperNative_loadModel(JNIEnv * env, jobject, jstring path) {
     std::lock_guard<std::mutex> lock(g_mutex);
     const char * chars = env->GetStringUTFChars(path, nullptr);
     if (!chars) return JNI_FALSE;
+    const std::string requested_path(chars);
+    if (g_context && g_model_path == requested_path) {
+        env->ReleaseStringUTFChars(path, chars);
+        return JNI_TRUE;
+    }
     if (g_context) { whisper_free(g_context); g_context = nullptr; }
+    g_model_path.clear();
     whisper_context_params cp = whisper_context_default_params();
     cp.use_gpu = false;
     g_context = whisper_init_from_file_with_params(chars, cp);
     env->ReleaseStringUTFChars(path, chars);
     if (!g_context) LOGE("Failed to load Whisper model");
+    else g_model_path = requested_path;
     return g_context ? JNI_TRUE : JNI_FALSE;
 }
 
@@ -78,4 +86,5 @@ extern "C" JNIEXPORT void JNICALL
 Java_com_dubfa_ai_WhisperNative_release(JNIEnv *, jobject) {
     std::lock_guard<std::mutex> lock(g_mutex);
     if (g_context) { whisper_free(g_context); g_context = nullptr; }
+    g_model_path.clear();
 }
