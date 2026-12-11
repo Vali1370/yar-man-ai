@@ -86,6 +86,7 @@ class Small100ModelInstaller(
         val partial = File(modelDirectory, spec.local + ".part")
         partial.parentFile?.mkdirs()
         var offset = partial.length()
+        var totalExpectedSize = -1L
         val requestBuilder = Request.Builder()
             .url(BASE + spec.remote)
             .header("User-Agent", "DUBFA-AI-Android")
@@ -94,6 +95,10 @@ class Small100ModelInstaller(
             if (!response.isSuccessful) throw IOException("دانلود ${spec.local} ناموفق بود: HTTP ${response.code}")
             val body = response.body ?: throw IOException("پاسخ دانلود خالی است: ${spec.local}")
             val append = offset > 0 && response.code == 206
+            if (append) {
+                val rangeStart = response.header("Content-Range")?.substringAfter("bytes ", "")?.substringBefore("-")?.toLongOrNull()
+                if (rangeStart != offset) throw IOException("سرور ادامهٔ فایل را از نقطهٔ درستی نفرستاد.")
+            }
             if (offset > 0 && response.code != 206) {
                 // Server ignored Range; restart cleanly instead of corrupting the partial file.
                 partial.delete()
@@ -104,6 +109,7 @@ class Small100ModelInstaller(
                 val full = range?.substringAfterLast('/')?.toLongOrNull()
                 full ?: (offset + body.contentLength().coerceAtLeast(0L))
             } else body.contentLength()
+            totalExpectedSize = total
             FileOutputStream(partial, append).use { output ->
                 body.byteStream().use { input ->
                     val buffer = ByteArray(1024 * 1024)
@@ -123,7 +129,8 @@ class Small100ModelInstaller(
                 }
             }
         }
-        if (!partial.isFile || partial.length() < spec.minimumBytes) {
+        if (!partial.isFile || partial.length() < spec.minimumBytes ||
+            (totalExpectedSize > 0 && partial.length() != totalExpectedSize)) {
             throw IOException("فایل ${spec.local} ناقص است؛ اجرای بعدی دانلود را از ادامهٔ فایل پی می‌گیرد.")
         }
         if (destination.exists()) destination.delete()
