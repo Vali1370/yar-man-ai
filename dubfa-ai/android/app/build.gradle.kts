@@ -12,6 +12,8 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
+        // Target the user's POCO F4 (64-bit ARM) and avoid bundling unused x86/32-bit runtimes.
+        ndk { abiFilters += listOf("arm64-v8a") }
     }
     buildFeatures { compose = true }
     androidResources { noCompress += "onnx" }
