@@ -1,42 +1,47 @@
+import os
 import uuid
 from pathlib import Path
-from fastapi import FastAPI, UploadFile, File, HTTPException, BackgroundTasks
+
+from fastapi import FastAPI, UploadFile, File, HTTPException
 from fastapi.responses import FileResponse
-from pipeline import process_video
+from redis import Redis
+from rq import Queue
+
+from jobs import create_job, get_job, init_db, update_job
 
 BASE = Path(__file__).parent
-INBOX, OUTBOX = BASE / "uploads", BASE / "outputs"
-INBOX.mkdir(exist_ok=True)
-OUTBOX.mkdir(exist_ok=True)
+DATA_DIR = Path(os.getenv("DUBFA_DATA_DIR", str(BASE / "data")))
+INBOX = Path(os.getenv("DUBFA_UPLOAD_DIR", str(DATA_DIR / "uploads")))
+OUTBOX = Path(os.getenv("DUBFA_OUTPUT_DIR", str(DATA_DIR / "outputs")))
+for directory in (DATA_DIR, INBOX, OUTBOX):
+    directory.mkdir(parents=True, exist_ok=True)
 
-app = FastAPI(title="DUBFA AI API", version="0.1.0")
-jobs = {}
+REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
+redis_connection = Redis.from_url(REDIS_URL)
+queue = Queue("dubbing", connection=redis_connection, default_timeout=60 * 60 * 3)
+
+app = FastAPI(title="DUBFA AI API", version="0.2.0")
 ALLOWED = {".mp4", ".mov", ".mkv", ".webm", ".m4v", ".avi"}
-MAX_UPLOAD_BYTES = 8 * 1024**3  # Configure for your host/storage plan.
+MAX_UPLOAD_BYTES = int(os.getenv("MAX_UPLOAD_BYTES", str(8 * 1024**3)))
 
-def run_job(job_id: str, source: Path):
-    target = OUTBOX / f"{job_id}.mp4"
-    jobs[job_id].update(status="processing", progress=1, message="پردازش شروع شد")
-    try:
-        process_video(str(source), str(target),
-                      lambda pct, msg: jobs[job_id].update(progress=int(pct), message=str(msg)))
-        if not target.is_file():
-            raise RuntimeError("Pipeline did not produce an MP4 file")
-        jobs[job_id].update(status="completed", progress=100,
-                            message="دوبله آماده دانلود است",
-                            download_url=f"/jobs/{job_id}/download")
-    except Exception as exc:
-        jobs[job_id].update(status="failed", message=str(exc), progress=0)
+@app.on_event("startup")
+def startup():
+    init_db()
 
 @app.get("/health")
 def health():
-    return {"ok": True}
+    try:
+        redis_connection.ping()
+        return {"ok": True, "queue": "connected"}
+    except Exception:
+        raise HTTPException(503, "صف پردازش در دسترس نیست")
 
 @app.post("/jobs")
-async def create_job(background_tasks: BackgroundTasks, file: UploadFile = File(...)):
+async def create_dubbing_job(file: UploadFile = File(...)):
     suffix = Path(file.filename or "video.mp4").suffix.lower()
     if suffix not in ALLOWED:
         raise HTTPException(415, "فرمت ویدئو پشتیبانی نمی‌شود")
+
     job_id = uuid.uuid4().hex
     target = INBOX / f"{job_id}{suffix}"
     size = 0
@@ -50,22 +55,31 @@ async def create_job(background_tasks: BackgroundTasks, file: UploadFile = File(
     except Exception:
         target.unlink(missing_ok=True)
         raise
-    jobs[job_id] = {"status": "queued", "progress": 0,
-                    "message": "ویدئو دریافت شد", "download_url": None}
-    background_tasks.add_task(run_job, job_id, target)
+    finally:
+        await file.close()
+
+    create_job(job_id, str(target))
+    try:
+        queue.enqueue("worker.process_job", job_id, str(target), job_timeout=60 * 60 * 3)
+    except Exception:
+        update_job(job_id, status="failed", message="صف پردازش در دسترس نیست")
+        target.unlink(missing_ok=True)
+        raise HTTPException(503, "امکان ثبت کار در صف پردازش وجود ندارد")
     return {"job_id": job_id}
 
 @app.get("/jobs/{job_id}")
-def get_job(job_id: str):
-    if job_id not in jobs:
+def read_job(job_id: str):
+    job = get_job(job_id)
+    if not job:
         raise HTTPException(404, "پروژه پیدا نشد")
-    return {"job_id": job_id, **jobs[job_id]}
+    return job
 
 @app.get("/jobs/{job_id}/download")
 def download_job(job_id: str):
-    if job_id not in jobs or jobs[job_id]["status"] != "completed":
+    job = get_job(job_id)
+    if not job or job["status"] != "completed":
         raise HTTPException(404, "خروجی هنوز آماده نیست")
     target = OUTBOX / f"{job_id}.mp4"
-    if not target.exists():
+    if not target.is_file():
         raise HTTPException(404, "فایل خروجی پیدا نشد")
     return FileResponse(target, media_type="video/mp4", filename="DUBFA-dubbed.mp4")
