@@ -34,5 +34,7 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
+    // Hugging Face tokenizer.json support for the SMaLL-100 on-device translation candidate.
+    implementation("ai.djl.huggingface:tokenizers:0.30.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
