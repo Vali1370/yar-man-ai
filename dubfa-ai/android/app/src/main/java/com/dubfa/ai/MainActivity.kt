@@ -65,6 +65,10 @@ class MainActivity : ComponentActivity() {
                     var asrText by remember { mutableStateOf("") }
                     var asrStatus by remember { mutableStateOf("برای آزمایش تشخیص گفتار، فایل WAV انتخاب کن.") }
                     var asrBusy by remember { mutableStateOf(false) }
+                    var translationInstallBusy by remember { mutableStateOf(false) }
+                    var translationInstallStatus by remember { mutableStateOf("برای ترجمهٔ آفلاین، مدل چندزبانه باید یک‌بار دریافت شود (حدود ۶۰۹ مگابایت).") }
+                    var translationInstallProgress by remember { mutableStateOf(0f) }
+                    var translationModelInstalled by remember { mutableStateOf(false) }
                     val saveWavLauncher = rememberLauncherForActivityResult(
                         ActivityResultContracts.CreateDocument("audio/wav")
                     ) { destination ->
@@ -365,9 +369,53 @@ class MainActivity : ComponentActivity() {
                                     Text(asrStatus, color = MaterialTheme.colorScheme.secondary)
                                 }
                             }
+                            ElevatedCard {
+                                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text("آماده‌سازی مدل ترجمهٔ آفلاین", style = MaterialTheme.typography.titleMedium)
+                                    Text("این مرحله فقط مدل را روی گوشی نصب می‌کند؛ هنوز دکمهٔ ترجمه یا دوبلهٔ ویدئو فعال نشده است. دانلود با درخواست خودت انجام می‌شود و پس از نصب، برای اجرای مدل اینترنت لازم نیست.")
+                                    Button(
+                                        onClick = {
+                                            translationInstallBusy = true
+                                            translationInstallProgress = 0f
+                                            translationInstallStatus = "در حال بررسی فضا و دریافت فایل‌های مدل..."
+                                            Thread {
+                                                try {
+                                                    val directory = File(filesDir, "small100")
+                                                    val installer = Small100ModelInstaller(directory) { _, downloaded, total ->
+                                                        if (total > 0) {
+                                                            runOnUiThread {
+                                                                translationInstallProgress = (downloaded.toDouble() / total).toFloat().coerceIn(0f, 1f)
+                                                                translationInstallStatus = "دریافت فایل مدل: %.1f%%".format(Locale.US, translationInstallProgress * 100f)
+                                                            }
+                                                        }
+                                                    }
+                                                    installer.install()
+                                                    runOnUiThread {
+                                                        translationModelInstalled = installer.isInstalled()
+                                                        translationInstallBusy = false
+                                                        translationInstallProgress = 1f
+                                                        translationInstallStatus = "مدل ترجمه با موفقیت نصب و فایل زبان فارسی تأیید شد."
+                                                    }
+                                                } catch (e: Exception) {
+                                                    runOnUiThread {
+                                                        translationInstallBusy = false
+                                                        translationInstallStatus = "نصب کامل نشد؛ می‌توانی دوباره تلاش کنی: " + (e.message ?: e.javaClass.simpleName)
+                                                    }
+                                                }
+                                            }.start()
+                                        },
+                                        enabled = !translationInstallBusy,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(if (translationInstallBusy) "در حال دریافت..." else if (translationModelInstalled) "بررسی / تکمیل نصب مدل" else "دریافت مدل ترجمه (حدود ۶۰۹ مگابایت)")
+                                    }
+                                    if (translationInstallBusy) LinearProgressIndicator(progress = { translationInstallProgress }, modifier = Modifier.fillMaxWidth())
+                                    Text(translationInstallStatus, color = MaterialTheme.colorScheme.secondary)
+                                }
+                            }
                             Text(status, color = MaterialTheme.colorScheme.secondary)
                             Text(
-                                "محدودیت فعلی: تشخیص گفتار در این بیلد برای فایل WAV آزمایشی است؛ استخراج صدای ویدئو، ترجمه، جداسازی گوینده‌ها و خروجی MP4 هنوز در مراحل بعدی قرار دارند.",
+                                "محدودیت فعلی: تشخیص گفتار در این بیلد برای فایل WAV آزمایشی است؛ ترجمهٔ متن و ویدئو، جداسازی گوینده‌ها و خروجی MP4 هنوز در مراحل بعدی قرار دارند.",
                                 style = MaterialTheme.typography.bodySmall
                             )
                         }
