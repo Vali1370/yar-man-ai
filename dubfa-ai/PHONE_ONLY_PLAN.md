@@ -134,3 +134,25 @@ SMaLL-100 int8 ONNX is the current translation candidate because its model card 
 ## Video audio extraction implementation (2026-12-11)
 
 Added `VideoAudioDecoder.kt` to locate the first audio track, decode it with Android `MediaCodec`, downmix mono/stereo PCM, and linearly resample to 16 kHz for Whisper. The initial test UI can run this on the currently selected video, with a 180-second ceiling and a 64 MiB decoded-audio bound to protect the handset. This implementation is an initial test path; it does not yet support long-form chunking, pause/resume, background foreground-service processing or final MP4 encoding.
+
+
+## M2 handset validation and M3 translation gate (2026-12-11)
+
+The user has now installed and tested the latest ARM64 APK on the POCO F4 and confirmed:
+- Whisper automatic language mode recognizes speech correctly.
+- Selecting a video, extracting its audio track, and transcribing that audio all work.
+- A separate 10-second WAV benchmark was reported by the user at about 1.3 seconds for recognition on the optimized build.
+
+This validates the short-clip ASR/video-audio path only. It does not validate translation, diarization, dubbing, MP4 export, or long-video processing.
+
+### Translation integration decision
+
+The current translation candidate remains SMaLL-100 int8 ONNX from https://huggingface.co/casawolice/small100-onnx (MIT). Its model card identifies the universal runtime files as encoder ONNX, merged decoder ONNX, tokenizer.json and lang_tokens.json, with an aggregate deployment payload around 609 MB. The published Android Kotlin example uses ONNX Runtime Android 1.20.0 plus DJL HuggingFace tokenizers 0.30.0, but the upstream project explicitly labels that Android example as a reference implementation, not a fully wired/verified Android build. The Flutter implementation is marked production-verified; that does not prove the Kotlin implementation works on this app/device.
+
+Implementation requirements before enabling a real Dub button:
+1. Adapt the Android tokenizer/encoder/merged-decoder flow and test it with known English-to-Persian, Hindi-to-Persian and Turkish-to-Persian samples.
+2. Provide an explicit, resumable first-time model installation step with file-size display and integrity checks; do not silently download ~609 MB or bundle it into the base APK.
+3. Unload Whisper before loading SMaLL-100, then benchmark peak RAM, translation latency, heat and stability on POCO F4. The model must be unloaded before TTS if memory pressure requires it.
+4. Store timestamped transcript segments and translated segments before proceeding to diarization and per-segment TTS.
+
+No translation engine or functional dubbing button is claimed as implemented at this point. A button should only be enabled when it can run a complete, truthful workflow; until then the UI must clearly identify the current features as audio extraction/transcription tests.
