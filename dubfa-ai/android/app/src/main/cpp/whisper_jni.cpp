@@ -63,8 +63,10 @@ Java_com_dubfa_ai_WhisperNative_transcribe(JNIEnv * env, jobject, jfloatArray au
     p.print_progress = false;
     p.print_timestamps = false;
     p.print_special = false;
-    p.language = (lang == "auto") ? nullptr : lang.c_str();
-    p.detect_language = (lang == "auto");
+    // "auto" triggers Whisper language detection and then continues transcription.
+    // detect_language=true would return immediately after detection, leaving no transcript.
+    p.language = (lang == "auto") ? "auto" : lang.c_str();
+    p.detect_language = false;
 
     const int rc = whisper_full(g_context, p, samples, count);
     env->ReleaseFloatArrayElements(audio, samples, JNI_ABORT);
