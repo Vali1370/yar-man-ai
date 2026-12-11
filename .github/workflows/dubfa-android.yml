@@ -49,7 +49,8 @@ jobs:
           ROOT="dubfa-ai/android/app/src/main/assets/models"
           mkdir -p "$ROOT"
           curl --fail --location --retry 3 "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.bin" -o "$ROOT/ggml-tiny.bin"
-          actual="$(sha1sum "$ROOT/ggml-tiny.bin" | cut -d\x27 \x27 -f1)"
+          actual="$(sha1sum "$ROOT/ggml-tiny.bin")"
+          actual="${actual%% *}"
           expected="bd577a113a864445d4c299885e0cb97d4ba92b5f"
           if [ "$actual" != "$expected" ]; then echo "Whisper tiny checksum mismatch: $actual"; exit 1; fi
       - name: Fetch and verify Tiny-Ava model assets
