@@ -1,3 +1,4 @@
+import asyncio
 import os
 import uuid
 from pathlib import Path
@@ -8,6 +9,7 @@ from redis import Redis
 from rq import Queue
 
 from jobs import create_job, get_job, init_db, update_job
+from media import MediaProbeError, probe_video
 
 BASE = Path(__file__).parent
 DATA_DIR = Path(os.getenv("DUBFA_DATA_DIR", str(BASE / "data")))
@@ -23,6 +25,7 @@ queue = Queue("dubbing", connection=redis_connection, default_timeout=60 * 60 * 
 app = FastAPI(title="DUBFA AI API", version="0.2.0")
 ALLOWED = {".mp4", ".mov", ".mkv", ".webm", ".m4v", ".avi"}
 MAX_UPLOAD_BYTES = int(os.getenv("MAX_UPLOAD_BYTES", str(8 * 1024**3)))
+MAX_VIDEO_SECONDS = int(os.getenv("MAX_VIDEO_SECONDS", "7200"))
 
 @app.on_event("startup")
 def startup():
@@ -57,6 +60,19 @@ async def create_dubbing_job(file: UploadFile = File(...)):
         raise
     finally:
         await file.close()
+
+    try:
+        media_info = await asyncio.to_thread(probe_video, str(target))
+    except MediaProbeError as exc:
+        target.unlink(missing_ok=True)
+        raise HTTPException(422, str(exc))
+    except RuntimeError:
+        target.unlink(missing_ok=True)
+        raise HTTPException(503, "ابزار بررسی ویدئو روی سرور نصب نیست")
+
+    if media_info["duration_seconds"] > MAX_VIDEO_SECONDS:
+        target.unlink(missing_ok=True)
+        raise HTTPException(413, "مدت ویدئو بیشتر از سقف دو ساعت است")
 
     create_job(job_id, str(target))
     try:
