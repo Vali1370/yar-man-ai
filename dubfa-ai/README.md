@@ -13,7 +13,7 @@ DUBFA is being developed as a **phone-only, offline-first Android app** for Pers
 ## What is not finished
 
 This is **not yet a complete dubbing app**. The following remain:
-- on-device translation into Persian (a pinned, resumable SMaLL-100 int8 model installer and an initial Kotlin ONNX adapter have been added; the model is not yet connected to the UI or runtime-validated on POCO F4. The model/tokenizer payload is about 609 MB, so the user must explicitly install it over the Internet first);
+- on-device translation into Persian (the app now checks for an installed SMaLL-100 model at startup and exposes a short English-to-Persian text-test screen; the Kotlin ONNX adapter and UI have not yet been runtime-validated on POCO F4. The pinned, resumable model/tokenizer payload is about 609 MB and must be explicitly installed over the Internet once);
 - speaker diarization and editable speaker-to-voice assignment;
 - multiple suitable Persian voices, including male voices (Tiny-Ava's currently integrated Persian voices are Parisa and Mana, both female);
 - per-segment TTS, timing adjustment, background-audio mixing and MP4 muxing;
