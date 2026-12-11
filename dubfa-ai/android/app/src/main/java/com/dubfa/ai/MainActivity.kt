@@ -61,7 +61,7 @@ class MainActivity : ComponentActivity() {
                     var generatedWav by remember { mutableStateOf<File?>(null) }
                     var asrAudio by remember { mutableStateOf<FloatArray?>(null) }
                     var asrFileName by remember { mutableStateOf("") }
-                    var asrLanguage by remember { mutableStateOf("auto") }
+                    var asrLanguage by remember { mutableStateOf("fa") }
                     var asrText by remember { mutableStateOf("") }
                     var asrStatus by remember { mutableStateOf("برای آزمایش تشخیص گفتار، فایل WAV انتخاب کن.") }
                     var asrBusy by remember { mutableStateOf(false) }
@@ -329,8 +329,8 @@ class MainActivity : ComponentActivity() {
                                     OutlinedTextField(
                                         value = asrLanguage,
                                         onValueChange = { asrLanguage = it.trim().lowercase(Locale.ROOT) },
-                                        label = { Text("زبان: auto یا en / hi / tr") },
-                                        supportingText = { Text("auto برای تشخیص خودکار؛ en انگلیسی، hi هندی، tr ترکی") },
+                                        label = { Text("زبان گفتار: fa / auto / en / hi / tr") },
+                                        supportingText = { Text("fa فارسی (پیش‌فرض)؛ auto تشخیص خودکار؛ en انگلیسی؛ hi هندی؛ tr ترکی") },
                                         singleLine = true,
                                         modifier = Modifier.fillMaxWidth()
                                     )
