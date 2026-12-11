@@ -24,7 +24,7 @@ A full two-hour multilingual, multi-speaker, natural Persian dubbing pipeline is
 ## Candidate local model stack
 
 1. **Media decode/encode:** Android MediaExtractor/MediaCodec where practical; evaluate FFmpeg for robust audio mixing and MP4 muxing.
-2. **Speech recognition:** whisper.cpp Android sample with tiny/base multilingual model as first experiment. Benchmark English, Hindi and Turkish clips on the actual device.
+2. **Speech recognition — M2 first candidate selected:** `whisper.cpp` using its official Android/JNI sample and a multilingual `tiny` model first. The upstream project explicitly recommends tiny/base for Android; its published table lists tiny at about 75 MiB on disk/~273 MB memory and base at about 142 MiB/~388 MB. Start with tiny on the POCO F4, then compare base only if accuracy needs it and memory/latency permit. Preserve timestamps and test English, Hindi and Turkish separately. Source: https://github.com/ggml-org/whisper.cpp and https://github.com/ggml-org/whisper.cpp/tree/master/examples/whisper.android.
 3. **Speaker separation:** evaluate sherpa-onnx diarization models and Android support. If no suitable model performs well, provide manual speaker assignment in the transcript editor.
 4. **Translation to Persian:** no model selected yet. Choose only after verifying redistribution/inference license, source-language coverage, RAM footprint and Android runtime. Transcription is not translation. Do not silently use a paid/cloud translator.
 5. **Persian TTS — first candidate selected for M1:** tiny-ava v2 ONNX from https://github.com/mallahyari/tiny-ava and https://huggingface.co/mehdi-hf/tiny-ava. Published model card reports a 34.4 MB ONNX model, Persian/English support, and CC-BY-4.0 model weights. Include attribution in the app. Documented voices are Parisa and Mana (Persian female) and Maya (English female); this is not arbitrary voice cloning and does not provide a range of Persian male/female actor voices. Validate its Android runtime, pronunciation and performance on POCO F4 before treating it as integrated.
@@ -56,8 +56,8 @@ Show Android version, ABI, RAM class, free storage and inspect a selected video.
 ### M1 — Offline Persian TTS (APK built; handset test pending)
 Tiny-Ava v2 engine/helpers, ONNX Runtime 1.20.0, checksum-verified model download/packaging, license attribution, and a Persian text-to-WAV/play/save test UI are in the source tree. The UI build passed (run 48765973071), and the ARM64-only build passed (run 48766455397). The verified ARM64 APK is 81,343,665 bytes (~77.6 MiB), with only `lib/arm64-v8a` native libraries and all four model assets present. Next: install on POCO F4 and verify inference, WAV playback/export, pronunciation, latency, peak memory and thermals.
 
-### M2 — Offline source transcription
-Integrate whisper.cpp Android tiny/base model; transcribe a 30–60 second English/Hindi/Turkish clip with timestamps.
+### M2 — Offline source transcription (design selected; integration not started)
+Use the upstream whisper.cpp Android/JNI pattern with the multilingual tiny model as the first target. Convert selected video audio to 16 kHz mono PCM in bounded chunks; run ASR off the UI thread; persist timestamped segments. First acceptance test: 30–60 seconds each of English, Hindi and Turkish on the POCO F4. Compare latency, peak memory, heat and transcription quality before considering base. Do not yet bundle the ASR model into the APK until the TTS self-test is confirmed on-device and the native build path is pinned.
 
 ### M3 — Transcript editor and translation adapter
 Persist timestamped segments, allow manual correction and select a license-cleared on-device Persian translation model only after device benchmarks.
@@ -113,3 +113,8 @@ Next implementation gate: port the minimal engine and its required helper classe
 - Downloaded APK: `app-debug.apk`, 81,343,665 bytes; SHA-256 `401e649548d5ca714371c35087423c7642214b426492f84afe20c16857a25615`.
 - APK inspection confirms the ONNX Runtime native libraries are packaged only for `arm64-v8a`, and all four expected Tiny-Ava model/lexicon assets are present with their expected byte sizes.
 - This confirms build/package integrity, not successful on-device inference. The user must install and run the Persian TTS self-test on the POCO F4 before M1 can be considered validated.
+
+
+## M2 ASR selection notes (2026-12-11)
+
+The official `ggml-org/whisper.cpp` repository provides an Android sample using JNI/CMake and recommends tiny or base for Android devices. Its published memory table estimates multilingual tiny at ~75 MiB model file/~273 MB memory and base at ~142 MiB/~388 MB. DUBFA's first ASR experiment is therefore multilingual tiny, not English-only tiny.en, because the required source languages include English, Hindi and Turkish. These upstream estimates are not POCO F4 benchmarks. The Android example's native bridge must be adapted carefully to the current app's arm64-only build and current Gradle/NDK setup; no ASR engine is integrated in the APK yet.
