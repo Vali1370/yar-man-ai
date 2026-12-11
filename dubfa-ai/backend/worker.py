@@ -7,7 +7,8 @@ from pipeline import process_video
 def process_job(job_id: str, source_path: str):
     init_db()
     source = Path(source_path)
-    output_dir = Path(os.getenv("DUBFA_OUTPUT_DIR", str(Path(__file__).parent / "outputs")))
+    data_dir = Path(os.getenv("DUBFA_DATA_DIR", str(Path(__file__).parent / "data")))
+    output_dir = Path(os.getenv("DUBFA_OUTPUT_DIR", str(data_dir / "outputs")) )
     output_dir.mkdir(parents=True, exist_ok=True)
     target = output_dir / f"{job_id}.mp4"
     update_job(job_id, status="processing", progress=1, message="پردازش شروع شد")
