@@ -1,47 +1,34 @@
 # DUBFA AI — Persian video dubbing for Android
 
-Android client and cloud-backend starter for uploading a video (target: up to 2 hours), requesting Persian dubbing, tracking progress and downloading an MP4 result.
+DUBFA is being developed as a **phone-only, offline-first Android app** for Persian dubbing. The target user device is POCO F4 (Snapdragon 870, 6 GB RAM). Runtime inference is intended to require no paid API, rented server or internet connection.
 
-## Current direction: phone-only, zero recurring cost
+## What is implemented now
 
-The owner has only an Android phone and requires a zero-cost solution. The target architecture is now on-device Android inference, not a rented cloud server. See [PHONE_ONLY_PLAN.md](PHONE_ONLY_PLAN.md) for the staged migration and limitations. The existing app still contains the earlier API upload flow; the phone-only pipeline has not yet been implemented.
+- Android device compatibility screen and video picker.
+- Persian offline text-to-speech using Tiny-Ava v2 / ONNX Runtime. The user has confirmed audible TTS output on POCO F4.
+- Offline multilingual speech-recognition test using whisper.cpp v1.9.6, JNI and the multilingual tiny model.
+- WAV PCM16 input path and local video-audio extraction using Android MediaExtractor/MediaCodec, downmixing/resampling to 16 kHz mono. Video input is currently limited to a short test (up to 180 seconds).
+- GitHub Actions builds an ARM64 APK and fetches/verifies model assets at build time.
 
-## Current implementation status
+## What is not finished
 
-- Android app: video selection, configurable API URL, multipart upload, job polling and MP4 download.
-- Backend API: streaming upload to disk, file-type/size checks and job status/download endpoints.
-- Job infrastructure: Redis + RQ background queue and SQLite job records that survive API restarts when the data volume is persistent.
-- AI dubbing: **not connected yet**. `backend/pipeline.py` is deliberately an adapter stub and raises `NotImplementedError`. No speech recognition, speaker separation, translation or Persian voice generation is currently performed.
+This is **not yet a complete dubbing app**. The following remain:
+- on-device translation into Persian (SMaLL-100 int8 ONNX is the candidate; not integrated);
+- speaker diarization and editable speaker-to-voice assignment;
+- multiple suitable Persian voices, including male voices (Tiny-Ava's currently integrated Persian voices are Parisa and Mana, both female);
+- per-segment TTS, timing adjustment, background-audio mixing and MP4 muxing;
+- resumable/chunked long-video processing, foreground-service execution and performance/thermal testing.
 
-## Architecture
+A two-hour video is a long-term target, not a verified capability on POCO F4. The 180-second ASR test ceiling must not be interpreted as support for two-hour processing.
 
-- `android/`: Kotlin + Jetpack Compose Android client.
-- `backend/app.py`: FastAPI upload and job API.
-- `backend/jobs.py`: persistent SQLite job store.
-- `backend/worker.py`: RQ worker entry point.
-- `backend/pipeline.py`: integration boundary for the future dubbing engine.
-- `backend/docker-compose.yml`: local API + Redis + worker deployment.
-- `.github/workflows/dubfa-android.yml`: Android debug APK build.
+## Build and test
 
-## Run the backend locally with Docker
+The Android app is under `android/`. The GitHub Actions workflow downloads the pinned whisper.cpp source and model files, verifies the Whisper model checksum and Tiny-Ava asset checksums, then builds the APK. Model binaries are not stored in Git.
 
-From `dubfa-ai/backend`:
+For the phone-only design, milestone status, device limits, model licenses and the test plan, see [PHONE_ONLY_PLAN.md](PHONE_ONLY_PLAN.md).
 
-```bash
-docker compose up --build
-```
+## Privacy and licensing
 
-The API listens on port 8000. Check `GET /health`; it should report that the queue is connected. The API and worker share a persistent Docker volume for uploaded videos, generated outputs and SQLite job records.
+The Android app has no Internet permission; runtime audio/video processing is local. Model downloads happen during APK creation, not during inference. Tiny-Ava source code is Apache-2.0 and its model weights are CC BY 4.0; whisper.cpp is MIT-licensed. Attribution notices are in [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES/).
 
-For a Python-only development environment, install `requirements.txt`, start Redis, then run the API with `uvicorn app:app --host 0.0.0.0 --port 8000` and a separate worker with `rq worker --url redis://localhost:6379/0 dubbing`.
-
-## Important limitations before production
-
-This is a deployment scaffold, not a production-ready two-hour video service. Before public launch it still needs:
-- a real ASR + speaker diarization + Persian translation + TTS + timing/audio-mixing + FFmpeg pipeline;
-- object storage and resumable uploads instead of relying on one shared local disk;
-- authentication, per-user authorization, rate limits and upload quotas;
-- cleanup/retention policies, monitoring, backups and cost controls;
-- HTTPS termination and reverse-proxy upload/time limits.
-
-Never commit API keys; use a secret manager or host-provided environment secrets. Only dub content you own or are authorized to process. Voice cloning must require explicit permission from the person whose voice is being cloned.
+Only process videos you own or are authorized to dub. Do not clone an identifiable person's voice without their explicit consent.
