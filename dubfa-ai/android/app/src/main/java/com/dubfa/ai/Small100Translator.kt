@@ -63,7 +63,8 @@ class Small100Translator(
         encoded.copyInto(inputIds, destinationOffset = 1)
         val attentionMask = LongArray(inputIds.size) { 1L }
 
-        val retainedResults = ArrayList<OrtSession.Result>()
+        var encoderResult: OrtSession.Result? = null
+        var previousDecoderResult: OrtSession.Result? = null
         val temporaryInputs = ArrayList<OnnxTensor>()
         try {
             val idsTensor = long2d(inputIds)
@@ -71,11 +72,10 @@ class Small100Translator(
             temporaryInputs += idsTensor
             temporaryInputs += maskTensor
 
-            val encoderResult = encoder.run(
+            encoderResult = encoder.run(
                 mapOf("input_ids" to idsTensor, "attention_mask" to maskTensor)
             )
-            retainedResults += encoderResult
-            val encoderHidden = encoderResult[0] as OnnxTensor
+            val encoderHidden = encoderResult!![0] as OnnxTensor
 
             var past = emptyPast()
             temporaryInputs += past.values
@@ -97,7 +97,10 @@ class Small100Translator(
                 feeds.putAll(past)
 
                 val result = decoder.run(feeds)
-                retainedResults += result
+                // The previous step's KV tensors are no longer needed after this run.
+                // Release them now instead of retaining every generated token's cache.
+                previousDecoderResult?.close()
+                previousDecoderResult = result
                 val logits = result[0] as OnnxTensor
                 val next = argmaxLast(logits.floatBuffer, logits.info.shape)
                 if (next == eos) break
@@ -122,7 +125,8 @@ class Small100Translator(
             }
             return tokenizer.decode(outputIds.toLongArray(), true).trim()
         } finally {
-            retainedResults.asReversed().forEach { runCatching { it.close() } }
+            runCatching { previousDecoderResult?.close() }
+            runCatching { encoderResult?.close() }
             temporaryInputs.asReversed().forEach { runCatching { it.close() } }
         }
     }
