@@ -14,6 +14,7 @@ android {
         versionName = "0.1.0"
         // Target the user's POCO F4 (64-bit ARM) and avoid bundling unused x86/32-bit runtimes.
         ndk { abiFilters += listOf("arm64-v8a") }
+        externalNativeBuild { cmake { arguments += listOf("-DWHISPER_ROOT=${rootProject.projectDir.parentFile}/whisper.cpp") } }
     }
     buildFeatures { compose = true }
     androidResources { noCompress += "onnx" }
@@ -22,6 +23,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+    externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" } }
 }
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
