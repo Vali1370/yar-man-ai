@@ -6,14 +6,14 @@ DUBFA is being developed as a **phone-only, offline-first Android app** for Pers
 
 - Android device compatibility screen and video picker.
 - Persian offline text-to-speech using Tiny-Ava v2 / ONNX Runtime. The user has confirmed audible TTS output on POCO F4.
-- Offline multilingual speech-recognition test using whisper.cpp v1.9.6, JNI and the multilingual tiny model.
-- WAV PCM16 input path and local video-audio extraction using Android MediaExtractor/MediaCodec, downmixing/resampling to 16 kHz mono. Video input is currently limited to a short test (up to 180 seconds).
+- Offline multilingual speech recognition using whisper.cpp v1.9.6, JNI and the multilingual tiny model. The user has confirmed automatic language detection and transcription on a POCO F4.
+- WAV PCM16 input and local video-audio extraction using Android MediaExtractor/MediaCodec, downmixing/resampling to 16 kHz mono. The user has confirmed both video-audio extraction and transcription on the handset; the current test path remains capped at 180 seconds.
 - GitHub Actions builds an ARM64 APK and fetches/verifies model assets at build time.
 
 ## What is not finished
 
 This is **not yet a complete dubbing app**. The following remain:
-- on-device translation into Persian (SMaLL-100 int8 ONNX is the candidate; not integrated);
+- on-device translation into Persian (SMaLL-100 int8 ONNX is the current candidate; not integrated. Its required model/tokenizer payload is about 609 MB, and the published Android Kotlin example is explicitly reference-only, so it must be adapted and benchmarked before being treated as working);
 - speaker diarization and editable speaker-to-voice assignment;
 - multiple suitable Persian voices, including male voices (Tiny-Ava's currently integrated Persian voices are Parisa and Mana, both female);
 - per-segment TTS, timing adjustment, background-audio mixing and MP4 muxing;
