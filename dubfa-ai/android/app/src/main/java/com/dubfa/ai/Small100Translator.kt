@@ -83,7 +83,7 @@ class Small100Translator(
             var current = decoderStart
             var useCache = false
 
-            repeat(maxTokens) {
+            for (step in 0 until maxTokens) {
                 val feeds = HashMap<String, OnnxTensor>()
                 feeds["encoder_attention_mask"] = maskTensor
                 feeds["input_ids"] = long2d(longArrayOf(current)).also { temporaryInputs += it }
@@ -100,7 +100,7 @@ class Small100Translator(
                 retainedResults += result
                 val logits = result[0] as OnnxTensor
                 val next = argmaxLast(logits.floatBuffer, logits.info.shape)
-                if (next == eos) return@repeat
+                if (next == eos) break
                 outputIds += next
 
                 val nextPast = HashMap<String, OnnxTensor>()
