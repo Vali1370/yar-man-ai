@@ -23,8 +23,8 @@ class Small100ModelInstaller(
         private const val BASE = "https://huggingface.co/casawolice/small100-onnx/resolve/$REVISION/"
         private const val MIN_FREE_BYTES = 1_500_000_000L
         private val FILES = listOf(
-            ModelFile("onnx/encoder_model.onnx", "encoder_model.onnx", 250_000_000L),
-            ModelFile("onnx/decoder_model_merged.onnx", "decoder_model_merged.onnx", 280_000_000L),
+            ModelFile("onnx/encoder_model.onnx", "encoder_model.onnx", 280_000_000L),
+            ModelFile("onnx/decoder_model_merged.onnx", "decoder_model_merged.onnx", 310_000_000L),
             ModelFile("tokenizer.json", "tokenizer.json", 5_000_000L),
             ModelFile("lang_tokens.json", "lang_tokens.json", 100L)
         )
@@ -40,8 +40,12 @@ class Small100ModelInstaller(
 
     fun isInstalled(): Boolean {
         return try {
-            FILES.all { File(modelDirectory, it.local).let { f -> f.isFile && f.length() >= FILES.first { spec -> spec.local == f.name }.minimumBytes } } &&
-                readLanguageTokenIds().containsKey("fa")
+            File(modelDirectory, ".small100-installed").readText() == REVISION &&
+                FILES.all { spec ->
+                    File(modelDirectory, spec.local).let { file ->
+                        file.isFile && file.length() >= spec.minimumBytes
+                    }
+                } && readLanguageTokenIds().containsKey("fa")
         } catch (_: Exception) {
             false
         }
