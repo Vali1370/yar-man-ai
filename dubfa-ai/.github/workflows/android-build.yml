@@ -1,0 +1,27 @@
+name: Build DUBFA Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "dubfa-ai/android/**"
+      - ".github/workflows/android-build.yml"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+      - name: Build debug APK
+        working-directory: dubfa-ai/android
+        run: ./gradlew assembleDebug
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: dubfa-debug-apk
+          path: dubfa-ai/android/app/build/outputs/apk/debug/*.apk
