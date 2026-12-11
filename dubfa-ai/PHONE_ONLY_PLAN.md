@@ -8,7 +8,10 @@ The user has only an Android phone and requires zero recurring costs. DUBFA's ta
 
 - The offline-first Android compatibility-checker APK builds successfully in GitHub Actions (run 48764108004).
 - The current app shows Android/device information and lets the user select a video and inspect its name, size and duration.
-- The app does **not** yet perform transcription, translation, diarization, TTS, audio mixing or MP4 dubbing.
+- Tiny-Ava v2 Kotlin/ONNX TTS engine source and its Persian/English text helpers have now been ported into the Android app; ONNX Runtime 1.20.0 is pinned.
+- GitHub Actions downloads the three ONNX model files and English lexicon, verifies each against the upstream Git blob SHA-1, and packages them in the APK. The build with model assets completed successfully (run 48765682933).
+- A Persian text-to-WAV generation, playback and Save WAV test panel has been added to the app. Its follow-up APK build is pending; inference has not yet been tested on the POCO F4.
+- The app still does **not** perform transcription, translation, diarization, audio mixing or MP4 dubbing.
 - The Android manifest does not request Internet permission. APK/model downloads are performed separately by the user for now.
 - The backend pipeline remains a placeholder and is not used by the phone-only app.
 
@@ -50,8 +53,8 @@ A full two-hour multilingual, multi-speaker, natural Persian dubbing pipeline is
 ### M0 — Device compatibility (APK build complete; handset test pending)
 Show Android version, ABI, RAM class, free storage and inspect a selected video. Build verified in GitHub Actions; installation and operation on the actual POCO F4 still need user-side testing.
 
-### M1 — Offline Persian TTS (next)
-Integrate tiny-ava v2 ONNX; synthesize a Persian sentence, play it and save WAV. Confirm model files, ONNX input/output contract, Android runtime compatibility, pronunciation, speed and attribution.
+### M1 — Offline Persian TTS (engine ported; handset test pending)
+Tiny-Ava v2 engine/helpers, ONNX Runtime 1.20.0, checksum-verified model download/packaging, license attribution, and a Persian text-to-WAV/play/save test UI are now in the source tree. Build passed with the model assets (run 48765682933); the UI follow-up build is pending. Next: install on POCO F4 and verify inference, WAV playback/export, pronunciation, latency, peak memory and thermals.
 
 ### M2 — Offline source transcription
 Integrate whisper.cpp Android tiny/base model; transcribe a 30–60 second English/Hindi/Turkish clip with timestamps.
@@ -93,3 +96,12 @@ Important scope limitation: Tiny-Ava is a TTS engine, not a dubbing pipeline. It
 Before shipping any port, retain upstream license notices and model attribution. Upstream code is Apache-2.0; the model weights are CC BY 4.0. Validate the exact model card and distribution terms again when pinning a release. The Android engine has not yet been integrated, built, or benchmarked on the POCO F4. A successful Gradle build alone will not count as a device inference test.
 
 Next implementation gate: port the minimal engine and its required helper classes, pin ONNX Runtime, add model assets through a reproducible checksum-verified build step, expose a short Persian text-to-WAV self-test, and only then benchmark latency, peak memory, and thermal behavior on the POCO F4. Keep this isolated from the future ASR/translation/diarization/video stages.
+
+
+## M1 implementation notes (2026-12-11)
+
+- Ported upstream Kotlin engine/helpers under `com.oncillaai.tinyava.engine` and the minimal settings/voice types under `com.oncillaai.tinyava.data`.
+- Added ONNX Runtime Android 1.20.0. The GitHub Actions workflow fetches the four assets at build time, verifies their Git blob SHA-1 values, and packages them under Android assets; the model binaries are not committed to this repository.
+- Added an in-app Persian sample text field with local synthesis, playback, and Android Create Document WAV export.
+- First APK build including all four verified model assets passed (Actions run 48765682933; artifact archive 85,035,623 bytes). A second build after adding the UI is pending.
+- No POCO F4 inference test has yet been reported. Do not mark TTS complete until the user runs the APK and confirms audible output and acceptable speed/memory/temperature.
