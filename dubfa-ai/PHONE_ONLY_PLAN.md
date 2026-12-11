@@ -10,7 +10,8 @@ The user has only an Android phone and requires zero recurring costs. DUBFA's ta
 - The current app shows Android/device information and lets the user select a video and inspect its name, size and duration.
 - Tiny-Ava v2 Kotlin/ONNX TTS engine source and its Persian/English text helpers have now been ported into the Android app; ONNX Runtime 1.20.0 is pinned.
 - GitHub Actions downloads the three ONNX model files and English lexicon, verifies each against the upstream Git blob SHA-1, and packages them in the APK. The build with model assets completed successfully (run 48765682933).
-- A Persian text-to-WAV generation, playback and Save WAV test panel has been added. The UI build passed (run 48765973071); an ARM64-only build also passed (run 48766455397). The verified APK is 81,343,665 bytes (~77.6 MiB). Inference has not yet been tested on the POCO F4.
+- The user has now confirmed that Persian text-to-WAV generation and playback work on the POCO F4. This validates basic local TTS inference, but not yet long-form stability, latency, thermal behavior or voice quality across long scripts.
+- An offline Whisper.cpp multilingual-tiny JNI integration and a WAV transcription test UI have been added to the source. Its first native Android build is in GitHub Actions; the result and handset transcription test are still pending.
 - The app still does **not** perform transcription, translation, diarization, audio mixing or MP4 dubbing.
 - The Android manifest does not request Internet permission. APK/model downloads are performed separately by the user for now.
 - The backend pipeline remains a placeholder and is not used by the phone-only app.
@@ -50,14 +51,14 @@ A full two-hour multilingual, multi-speaker, natural Persian dubbing pipeline is
 
 ## Milestones
 
-### M0 — Device compatibility (APK build complete; handset test pending)
-Show Android version, ABI, RAM class, free storage and inspect a selected video. Build verified in GitHub Actions; installation and operation on the actual POCO F4 still need user-side testing.
+### M0 — Device compatibility (basic handset test complete)
+The compatibility screen and video metadata picker build. User has installed and run the test app on POCO F4. Video decode/processing is not implemented.
 
-### M1 — Offline Persian TTS (APK built; handset test pending)
-Tiny-Ava v2 engine/helpers, ONNX Runtime 1.20.0, checksum-verified model download/packaging, license attribution, and a Persian text-to-WAV/play/save test UI are in the source tree. The UI build passed (run 48765973071), and the ARM64-only build passed (run 48766455397). The verified ARM64 APK is 81,343,665 bytes (~77.6 MiB), with only `lib/arm64-v8a` native libraries and all four model assets present. Next: install on POCO F4 and verify inference, WAV playback/export, pronunciation, latency, peak memory and thermals.
+### M1 — Offline Persian TTS (basic handset inference confirmed)
+Tiny-Ava v2 engine/helpers, ONNX Runtime 1.20.0, checksum-verified model download/packaging, license attribution, and a Persian text-to-WAV/play/save test UI are in the source tree. The UI build passed (run 48765973071), and the ARM64-only build passed (run 48766455397). The verified ARM64 APK is 81,343,665 bytes (~77.6 MiB), with only `lib/arm64-v8a` native libraries and all four model assets present. User confirms that Persian text-to-speech generation/playback works on the POCO F4. Remaining validation: export, pronunciation edge cases, long-text reliability, latency, peak memory and thermals.
 
-### M2 — Offline source transcription (design selected; integration not started)
-Use the upstream whisper.cpp Android/JNI pattern with the multilingual tiny model as the first target. Convert selected video audio to 16 kHz mono PCM in bounded chunks; run ASR off the UI thread; persist timestamped segments. First acceptance test: 30–60 seconds each of English, Hindi and Turkish on the POCO F4. Compare latency, peak memory, heat and transcription quality before considering base. Do not yet bundle the ASR model into the APK until the TTS self-test is confirmed on-device and the native build path is pinned.
+### M2 — Offline source transcription (JNI/UI added; build and device test pending)
+A native JNI bridge now wraps pinned whisper.cpp v1.9.6, and the Android UI can load a bundled multilingual tiny model and transcribe a selected PCM16 WAV file after conversion to 16 kHz mono. The native build is running in GitHub Actions. This is a controlled ASR test harness, not yet video-audio extraction: WAV only, no chunked long-file support, and no persistence of editable transcript segments yet. Acceptance tests on POCO F4: 30–60 seconds each of English, Hindi and Turkish; compare timestamps, latency, peak memory, heat and transcription quality.
 
 ### M3 — Transcript editor and translation adapter
 Persist timestamped segments, allow manual correction and select a license-cleared on-device Persian translation model only after device benchmarks.
@@ -118,3 +119,8 @@ Next implementation gate: port the minimal engine and its required helper classe
 ## M2 ASR selection notes (2026-12-11)
 
 The official `ggml-org/whisper.cpp` repository provides an Android sample using JNI/CMake and recommends tiny or base for Android devices. Its published memory table estimates multilingual tiny at ~75 MiB model file/~273 MB memory and base at ~142 MiB/~388 MB. DUBFA's first ASR experiment is therefore multilingual tiny, not English-only tiny.en, because the required source languages include English, Hindi and Turkish. These upstream estimates are not POCO F4 benchmarks. The Android example's native bridge must be adapted carefully to the current app's arm64-only build and current Gradle/NDK setup; no ASR engine is integrated in the APK yet.
+
+
+## User validation update (2026-12-11)
+
+The user reports that the Persian TTS self-test produced playable audio on the POCO F4. This closes the basic inference gate for M1, but not the remaining performance/quality checks. The first Whisper integration now adds the pinned v1.9.6 native source at build time, an offline multilingual tiny model, JNI inference, and a WAV PCM16-to-16kHz mono reader/test UI. The Android native build and handset ASR tests remain pending. The app still does not translate, diarize, synthesize per speaker, extract audio from video or export dubbed MP4.
