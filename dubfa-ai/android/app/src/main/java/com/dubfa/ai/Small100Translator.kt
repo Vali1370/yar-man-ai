@@ -115,8 +115,7 @@ class Small100Translator(
                         nextPast["past_key_values.$layer.decoder.$kv"] =
                             result[outputNames.indexOf(decoderName)] as OnnxTensor
                         nextPast["past_key_values.$layer.encoder.$kv"] =
-                            if (!useCache) result[outputNames.indexOf(encoderName)] as OnnxTensor
-                            else past.getValue("past_key_values.$layer.encoder.$kv")
+                            result[outputNames.indexOf(encoderName)] as OnnxTensor
                     }
                 }
                 past = nextPast
