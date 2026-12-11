@@ -69,6 +69,26 @@ class MainActivity : ComponentActivity() {
                     var translationInstallStatus by remember { mutableStateOf("برای ترجمهٔ آفلاین، مدل چندزبانه باید یک‌بار دریافت شود (حدود ۶۰۹ مگابایت).") }
                     var translationInstallProgress by remember { mutableStateOf(0f) }
                     var translationModelInstalled by remember { mutableStateOf(false) }
+                    var translationInput by remember { mutableStateOf("Hello, how are you today?") }
+                    var translationOutput by remember { mutableStateOf("") }
+                    var translationBusy by remember { mutableStateOf(false) }
+                    var translationStatus by remember { mutableStateOf("پس از نصب مدل، یک متن کوتاه انگلیسی را برای آزمایش وارد کن.") }
+
+                    LaunchedEffect(Unit) {
+                        Thread {
+                            val installed = Small100ModelInstaller(File(filesDir, "small100")).isInstalled()
+                            runOnUiThread {
+                                translationModelInstalled = installed
+                                if (installed) {
+                                    translationInstallProgress = 1f
+                                    translationInstallStatus = "مدل ترجمه از قبل نصب است و فایل زبان فارسی تأیید شد."
+                                    translationStatus = "مدل آمادهٔ آزمایش ترجمهٔ آفلاین است."
+                                } else {
+                                    translationInstallStatus = "مدل هنوز نصب کامل و تأیید نشده است."
+                                }
+                            }
+                        }.start()
+                    }
                     val saveWavLauncher = rememberLauncherForActivityResult(
                         ActivityResultContracts.CreateDocument("audio/wav")
                     ) { destination ->
@@ -367,6 +387,71 @@ class MainActivity : ComponentActivity() {
                                         maxLines = 10
                                     )
                                     Text(asrStatus, color = MaterialTheme.colorScheme.secondary)
+                                }
+                            }
+                            ElevatedCard {
+                                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text("آزمایش ترجمهٔ متن به فارسی", style = MaterialTheme.typography.titleMedium)
+                                    Text("این آزمایش فقط متن را ترجمه می‌کند؛ دوبلهٔ ویدئو نیست. برای آزمون اول، متن کوتاه انگلیسی وارد کن.")
+                                    OutlinedTextField(
+                                        value = translationInput,
+                                        onValueChange = { translationInput = it },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        label = { Text("متن ورودی") },
+                                        minLines = 2
+                                    )
+                                    Button(
+                                        onClick = {
+                                            translationBusy = true
+                                            translationOutput = ""
+                                            translationStatus = "در حال بارگذاری مدل ترجمه و اجرای آن روی گوشی..."
+                                            Thread {
+                                                try {
+                                                    val directory = File(filesDir, "small100")
+                                                    val installer = Small100ModelInstaller(directory)
+                                                    if (!installer.isInstalled()) throw IllegalStateException("مدل ترجمه نصب کامل نیست؛ ابتدا دریافت مدل را انجام بده.")
+                                                    val translator = Small100Translator(
+                                                        File(directory, "encoder_model.onnx"),
+                                                        File(directory, "decoder_model_merged.onnx"),
+                                                        File(directory, "tokenizer.json"),
+                                                        installer.readLanguageTokenIds()
+                                                    )
+                                                    val started = android.os.SystemClock.elapsedRealtime()
+                                                    val translated = try {
+                                                        translator.translate(translationInput.trim(), "fa", 128)
+                                                    } finally {
+                                                        translator.close()
+                                                    }
+                                                    val elapsed = android.os.SystemClock.elapsedRealtime() - started
+                                                    if (translated.isBlank()) throw IllegalStateException("مدل خروجی خالی برگرداند.")
+                                                    runOnUiThread {
+                                                        translationOutput = translated
+                                                        translationBusy = false
+                                                        translationStatus = "ترجمه تمام شد؛ زمان بارگذاری و اجرا: %.1f ثانیه.".format(Locale.US, elapsed / 1000.0)
+                                                    }
+                                                } catch (e: Exception) {
+                                                    runOnUiThread {
+                                                        translationBusy = false
+                                                        translationStatus = "آزمایش ترجمه ناموفق بود: " + (e.message ?: e.javaClass.simpleName)
+                                                    }
+                                                }
+                                            }.start()
+                                        },
+                                        enabled = !translationBusy && translationModelInstalled && translationInput.isNotBlank(),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) { Text(if (translationBusy) "در حال ترجمه..." else "ترجمهٔ آزمایشی به فارسی") }
+                                    if (translationBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                                    if (translationOutput.isNotBlank()) {
+                                        OutlinedTextField(
+                                            value = translationOutput,
+                                            onValueChange = {},
+                                            readOnly = true,
+                                            modifier = Modifier.fillMaxWidth(),
+                                            label = { Text("ترجمهٔ فارسی") },
+                                            minLines = 2
+                                        )
+                                    }
+                                    Text(translationStatus, color = MaterialTheme.colorScheme.secondary)
                                 }
                             }
                             ElevatedCard {
