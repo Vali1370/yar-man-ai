@@ -64,6 +64,7 @@ class Small100Translator(
         val attentionMask = LongArray(inputIds.size) { 1L }
 
         var encoderResult: OrtSession.Result? = null
+        var firstDecoderResult: OrtSession.Result? = null
         var previousDecoderResult: OrtSession.Result? = null
         val temporaryInputs = ArrayList<OnnxTensor>()
         try {
@@ -97,9 +98,12 @@ class Small100Translator(
                 feeds.putAll(past)
 
                 val result = decoder.run(feeds)
-                // The previous step's KV tensors are no longer needed after this run.
-                // Release them now instead of retaining every generated token's cache.
-                previousDecoderResult?.close()
+                // Keep the first result alive because its encoder KV cache is reused
+                // unchanged. Only the decoder KV cache rolls forward each token.
+                if (firstDecoderResult == null) firstDecoderResult = result
+                previousDecoderResult?.let { old ->
+                    if (old !== firstDecoderResult) old.close()
+                }
                 previousDecoderResult = result
                 val logits = result[0] as OnnxTensor
                 val next = argmaxLast(logits.floatBuffer, logits.info.shape)
@@ -114,8 +118,10 @@ class Small100Translator(
                         val encoderName = "present.$layer.encoder.$kv"
                         nextPast["past_key_values.$layer.decoder.$kv"] =
                             result[outputNames.indexOf(decoderName)] as OnnxTensor
+                        val encoderCache = firstDecoderResult
+                            ?: throw IllegalStateException("حافظهٔ encoder مدل ساخته نشد.")
                         nextPast["past_key_values.$layer.encoder.$kv"] =
-                            result[outputNames.indexOf(encoderName)] as OnnxTensor
+                            encoderCache[outputNames.indexOf(encoderName)] as OnnxTensor
                     }
                 }
                 past = nextPast
@@ -125,6 +131,9 @@ class Small100Translator(
             return tokenizer.decode(outputIds.toLongArray(), true).trim()
         } finally {
             runCatching { previousDecoderResult?.close() }
+            if (firstDecoderResult !== previousDecoderResult) {
+                runCatching { firstDecoderResult?.close() }
+            }
             runCatching { encoderResult?.close() }
             temporaryInputs.asReversed().forEach { runCatching { it.close() } }
         }
