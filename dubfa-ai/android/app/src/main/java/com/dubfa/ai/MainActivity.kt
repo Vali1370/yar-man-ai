@@ -274,6 +274,7 @@ class MainActivity : ComponentActivity() {
                                             } else {
                                                 asrBusy = true
                                                 asrStatus = "در حال بارگذاری مدل و تشخیص گفتار روی گوشی..."
+                                                val languageChoice = asrLanguage.ifBlank { "auto" }
                                                 Thread {
                                                     try {
                                                         val model = File(filesDir, "ggml-tiny.bin")
@@ -285,8 +286,7 @@ class MainActivity : ComponentActivity() {
                                                         if (!WhisperNative.loadModel(model.absolutePath)) {
                                                             throw IllegalStateException("بارگذاری مدل Whisper ناموفق بود.")
                                                         }
-                                                        val language = asrLanguage.ifBlank { "auto" }
-                                                        val result = WhisperNative.transcribe(samples, language)
+                                                        val result = WhisperNative.transcribe(samples, languageChoice)
                                                         if (result.startsWith("ERROR:")) throw IllegalStateException(result.removePrefix("ERROR:").trim())
                                                         runOnUiThread {
                                                             asrText = result
