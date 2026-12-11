@@ -276,19 +276,19 @@ class MainActivity : ComponentActivity() {
                                                                 model.outputStream().use { output -> input.copyTo(output) }
                                                             }
                                                         }
+                                                        val loadStarted = android.os.SystemClock.elapsedRealtime()
                                                         if (!WhisperNative.loadModel(model.absolutePath)) {
                                                             throw IllegalStateException("بارگذاری مدل Whisper ناموفق بود.")
                                                         }
-                                                        val result = try {
-                                                            WhisperNative.transcribe(samples, languageChoice)
-                                                        } finally {
-                                                            WhisperNative.release()
-                                                        }
+                                                        val loadMs = android.os.SystemClock.elapsedRealtime() - loadStarted
+                                                        val inferStarted = android.os.SystemClock.elapsedRealtime()
+                                                        val result = WhisperNative.transcribe(samples, languageChoice)
+                                                        val inferMs = android.os.SystemClock.elapsedRealtime() - inferStarted
                                                         if (result.startsWith("ERROR:")) throw IllegalStateException(result.removePrefix("ERROR:").trim())
                                                         runOnUiThread {
                                                             asrText = result
                                                             asrBusy = false
-                                                            asrStatus = "تشخیص صدای ویدئو تمام شد؛ %.1f ثانیه صوت پردازش شد.".format(Locale.US, samples.size / 16000.0)
+                                                            asrStatus = "تشخیص ویدئو تمام شد؛ %.1f ثانیه صوت | بارگذاری مدل: %.1f ثانیه | تشخیص: %.1f ثانیه".format(Locale.US, samples.size / 16000.0, loadMs / 1000.0, inferMs / 1000.0)
                                                         }
                                                     } catch (e: Exception) {
                                                         runOnUiThread {
@@ -327,19 +327,19 @@ class MainActivity : ComponentActivity() {
                                                                 model.outputStream().use { output -> input.copyTo(output) }
                                                             }
                                                         }
+                                                        val loadStarted = android.os.SystemClock.elapsedRealtime()
                                                         if (!WhisperNative.loadModel(model.absolutePath)) {
                                                             throw IllegalStateException("بارگذاری مدل Whisper ناموفق بود.")
                                                         }
-                                                        val result = try {
-                                                            WhisperNative.transcribe(samples, languageChoice)
-                                                        } finally {
-                                                            WhisperNative.release()
-                                                        }
+                                                        val loadMs = android.os.SystemClock.elapsedRealtime() - loadStarted
+                                                        val inferStarted = android.os.SystemClock.elapsedRealtime()
+                                                        val result = WhisperNative.transcribe(samples, languageChoice)
+                                                        val inferMs = android.os.SystemClock.elapsedRealtime() - inferStarted
                                                         if (result.startsWith("ERROR:")) throw IllegalStateException(result.removePrefix("ERROR:").trim())
                                                         runOnUiThread {
                                                             asrText = result
                                                             asrBusy = false
-                                                            asrStatus = if (result.isBlank()) "متنی شناسایی نشد." else "تشخیص گفتار تمام شد."
+                                                            asrStatus = if (result.isBlank()) "متنی شناسایی نشد. | بارگذاری مدل: %.1f ثانیه | تشخیص: %.1f ثانیه".format(Locale.US, loadMs / 1000.0, inferMs / 1000.0) else "تشخیص گفتار تمام شد. | بارگذاری مدل: %.1f ثانیه | تشخیص: %.1f ثانیه".format(Locale.US, loadMs / 1000.0, inferMs / 1000.0)
                                                         }
                                                     } catch (e: Exception) {
                                                         runOnUiThread {
