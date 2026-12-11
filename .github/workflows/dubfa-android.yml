@@ -77,6 +77,13 @@ jobs:
           fetch_verified "$BASE/g2p_decoder.onnx" "$ROOT/g2p_decoder.onnx" "29d7ef2f6c8ca944d9ad655625e1d194a3b757a2"
           fetch_verified "$BASE/tiny-ava-v2.onnx" "$ROOT/tiny-ava-v2.onnx" "ae801508cd75ae8dae44c186a0c5c0af0f394e77"
           fetch_verified "$BASE/en/lexicon_en.tsv" "$ROOT/en/lexicon_en.tsv" "7d74d35e416140428fcab093aa37a43b0279548d"
+      - name: Restore stable debug signing key
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.android"
+          base64 --decode dubfa-ai/android/debug.keystore.b64 > "$HOME/.android/debug.keystore"
+          chmod 600 "$HOME/.android/debug.keystore"
       - name: Build debug APK
         working-directory: dubfa-ai/android
         run: gradle --no-daemon assembleDebug
