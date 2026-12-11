@@ -252,12 +252,52 @@ class MainActivity : ComponentActivity() {
                             ElevatedCard {
                                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Text("تشخیص گفتار آفلاین (Whisper tiny)", style = MaterialTheme.typography.titleMedium)
-                                    Text("در این مرحله ورودی آزمایش WAV با فرمت PCM 16-bit است. مدل چندزبانه روی خود گوشی اجرا می‌شود.")
+                                    Text("می‌توانی فایل WAV آزمایشی انتخاب کنی یا صدای ویدئوی انتخاب‌شده را مستقیماً روی گوشی استخراج و تشخیص بدهی. سقف آزمایش اولیه ۳ دقیقه است.")
                                     OutlinedButton(
                                         onClick = { audioPicker.launch(arrayOf("audio/wav", "audio/x-wav")) },
                                         enabled = !asrBusy,
                                         modifier = Modifier.fillMaxWidth()
                                     ) { Text(if (asrFileName.isBlank()) "انتخاب فایل صوتی WAV" else "فایل: $asrFileName") }
+                                    OutlinedButton(
+                                        onClick = {
+                                            val videoUri = selectedVideo
+                                            if (videoUri == null) {
+                                                asrStatus = "ابتدا از بخش انتخاب کلیپ، یک ویدئو انتخاب کن."
+                                            } else {
+                                                asrBusy = true
+                                                asrStatus = "در حال استخراج صدای ویدئو و تبدیل به ۱۶ کیلوهرتز..."
+                                                val languageChoice = asrLanguage.ifBlank { "auto" }
+                                                Thread {
+                                                    try {
+                                                        val samples = VideoAudioDecoder.decode16kMono(applicationContext, videoUri, 180)
+                                                        val model = File(filesDir, "ggml-tiny.bin")
+                                                        if (!model.exists() || model.length() < 70L * 1024L * 1024L) {
+                                                            assets.open("models/ggml-tiny.bin").use { input ->
+                                                                model.outputStream().use { output -> input.copyTo(output) }
+                                                            }
+                                                        }
+                                                        if (!WhisperNative.loadModel(model.absolutePath)) {
+                                                            throw IllegalStateException("بارگذاری مدل Whisper ناموفق بود.")
+                                                        }
+                                                        val result = WhisperNative.transcribe(samples, languageChoice)
+                                                        if (result.startsWith("ERROR:")) throw IllegalStateException(result.removePrefix("ERROR:").trim())
+                                                        runOnUiThread {
+                                                            asrText = result
+                                                            asrBusy = false
+                                                            asrStatus = "تشخیص صدای ویدئو تمام شد؛ %.1f ثانیه صوت پردازش شد.".format(Locale.US, samples.size / 16000.0)
+                                                        }
+                                                    } catch (e: Exception) {
+                                                        runOnUiThread {
+                                                            asrBusy = false
+                                                            asrStatus = "استخراج/تشخیص صوت ناموفق بود: " + (e.message ?: e.javaClass.simpleName)
+                                                        }
+                                                    }
+                                                }.start()
+                                            }
+                                        },
+                                        enabled = !asrBusy && selectedVideo != null,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) { Text("استخراج صدا و تشخیص از ویدئوی انتخاب‌شده") }
                                     OutlinedTextField(
                                         value = asrLanguage,
                                         onValueChange = { asrLanguage = it.trim().lowercase(Locale.ROOT) },
