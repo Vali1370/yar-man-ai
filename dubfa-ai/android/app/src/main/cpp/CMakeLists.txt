@@ -20,6 +20,15 @@ set(GGML_BLAS OFF CACHE BOOL "" FORCE)
 set(GGML_LLAMAFILE OFF CACHE BOOL "" FORCE)
 add_subdirectory("${WHISPER_ROOT}" "${CMAKE_BINARY_DIR}/whisper" EXCLUDE_FROM_ALL)
 
+# Keep the native inference engine optimized even in the installable debug APK.
+# AGP's Debug build type otherwise leaves whisper.cpp / ggml on unoptimized code,
+# which can make tiny-model inference dramatically slower on mobile CPUs.
+foreach(native_target whisper ggml ggml-base ggml-cpu)
+    if(TARGET ${native_target})
+        target_compile_options(${native_target} PRIVATE -O3)
+    endif()
+endforeach()
+
 add_library(dubfa_whisper SHARED whisper_jni.cpp)
 target_compile_features(dubfa_whisper PRIVATE cxx_std_17)
 target_compile_options(dubfa_whisper PRIVATE -O3 -fvisibility=hidden)
