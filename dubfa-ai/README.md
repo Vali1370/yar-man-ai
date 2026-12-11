@@ -2,6 +2,10 @@
 
 Android client and cloud-backend starter for uploading a video (target: up to 2 hours), requesting Persian dubbing, tracking progress and downloading an MP4 result.
 
+## Current direction: phone-only, zero recurring cost
+
+The owner has only an Android phone and requires a zero-cost solution. The target architecture is now on-device Android inference, not a rented cloud server. See [PHONE_ONLY_PLAN.md](PHONE_ONLY_PLAN.md) for the staged migration and limitations. The existing app still contains the earlier API upload flow; the phone-only pipeline has not yet been implemented.
+
 ## Current implementation status
 
 - Android app: video selection, configurable API URL, multipart upload, job polling and MP4 download.
