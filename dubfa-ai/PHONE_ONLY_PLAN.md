@@ -156,3 +156,12 @@ Implementation requirements before enabling a real Dub button:
 4. Store timestamped transcript segments and translated segments before proceeding to diarization and per-segment TTS.
 
 No translation engine or functional dubbing button is claimed as implemented at this point. A button should only be enabled when it can run a complete, truthful workflow; until then the UI must clearly identify the current features as audio extraction/transcription tests.
+
+
+### M3 implementation checkpoint (2026-12-11)
+
+- Added `ai.djl.huggingface:tokenizers:0.30.0` alongside the existing ONNX Runtime Android 1.20.0 dependency.
+- Added an initial Kotlin SMaLL-100 encoder + greedy merged-decoder adapter at `Small100Translator.kt`. It follows the upstream reference algorithm: prepend the target language token to source token IDs, run the encoder, then greedy decode with the merged decoder KV cache.
+- Android build succeeded in GitHub Actions run 48803143611. Artifact `dubfa-debug-apk` (artifact ID 16533360368) was downloaded and verified as an Android APK (~164.9 MB uncompressed APK file).
+- This is compile validation only. The model weights/tokenizer/language map are not installed or bundled; no translation inference has been run on POCO F4. The upstream Android example is marked reference-only, so runtime I/O compatibility and memory behavior still require validation.
+- Do not expose a working dubbing action yet. Next M3 tasks: implement a resumable, user-initiated model installer pinned to a verified model revision; parse `lang_tokens.json`; verify files and available storage; run known-sentence translation tests; then add timestamped transcript translation. Only after these tests should the UI offer translation as an available operation.
