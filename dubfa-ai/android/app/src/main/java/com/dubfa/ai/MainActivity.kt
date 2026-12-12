@@ -62,6 +62,10 @@ class MainActivity : ComponentActivity() {
                     var asrAudio by remember { mutableStateOf<FloatArray?>(null) }
                     var asrFileName by remember { mutableStateOf("") }
                     var asrLanguage by remember { mutableStateOf("fa") }
+                    var whisperSmallInstalled by remember { mutableStateOf(false) }
+                    var whisperDownloadBusy by remember { mutableStateOf(false) }
+                    var whisperDownloadProgress by remember { mutableStateOf(0f) }
+                    var whisperDownloadStatus by remember { mutableStateOf("مدل Tiny فعلی فعال است؛ مدل Small اختیاری است.") }
                     var asrText by remember { mutableStateOf("") }
                     var asrStatus by remember { mutableStateOf("برای آزمایش تشخیص گفتار، فایل WAV انتخاب کن.") }
                     var asrBusy by remember { mutableStateOf(false) }
@@ -276,6 +280,40 @@ class MainActivity : ComponentActivity() {
                             ElevatedCard {
                                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Text("تشخیص گفتار آفلاین (Whisper tiny)", style = MaterialTheme.typography.titleMedium)
+                                    Text("مدل Small چندزبانه دقت بالقوهٔ بهتری دارد و حدود ۱۹۰ مگابایت دانلود می‌شود. در صورت نصب، به‌صورت پیش‌فرض استفاده خواهد شد.")
+                                    OutlinedButton(
+                                        onClick = {
+                                            whisperDownloadBusy = true
+                                            whisperDownloadProgress = 0f
+                                            whisperDownloadStatus = "در حال دریافت مدل Whisper Small..."
+                                            Thread {
+                                                try {
+                                                    val target = File(filesDir, "ggml-small-q5_1.bin")
+                                                    WhisperSmallModelInstaller(target).install { downloaded, total ->
+                                                        runOnUiThread {
+                                                            whisperDownloadProgress = if (total > 0) (downloaded.toDouble() / total).toFloat().coerceIn(0f, 1f) else 0f
+                                                            whisperDownloadStatus = if (total > 0) "دریافت مدل Small: %.1f%%".format(Locale.US, whisperDownloadProgress * 100f) else "در حال دریافت مدل Small..."
+                                                        }
+                                                    }
+                                                    runOnUiThread {
+                                                        whisperSmallInstalled = true
+                                                        whisperDownloadBusy = false
+                                                        whisperDownloadProgress = 1f
+                                                        whisperDownloadStatus = "مدل Whisper Small نصب و صحت‌سنجی شد؛ از این پس برای تشخیص استفاده می‌شود."
+                                                    }
+                                                } catch (e: Exception) {
+                                                    runOnUiThread {
+                                                        whisperDownloadBusy = false
+                                                        whisperDownloadStatus = "دریافت مدل ناموفق بود: " + (e.message ?: e.javaClass.simpleName)
+                                                    }
+                                                }
+                                            }.start()
+                                        },
+                                        enabled = !whisperDownloadBusy,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) { Text(if (whisperDownloadBusy) "در حال دریافت..." else if (whisperSmallInstalled) "بررسی مدل Whisper Small" else "دریافت Whisper Small (حدود ۱۹۰ مگابایت)") }
+                                    if (whisperDownloadBusy) LinearProgressIndicator(progress = { whisperDownloadProgress }, modifier = Modifier.fillMaxWidth())
+                                    Text(whisperDownloadStatus, color = MaterialTheme.colorScheme.secondary)
                                     Text("می‌توانی فایل WAV آزمایشی انتخاب کنی یا صدای ویدئوی انتخاب‌شده را مستقیماً روی گوشی استخراج و تشخیص بدهی. سقف آزمایش اولیه ۳ دقیقه است.")
                                     OutlinedButton(
                                         onClick = { audioPicker.launch(arrayOf("audio/wav", "audio/x-wav")) },
@@ -294,11 +332,15 @@ class MainActivity : ComponentActivity() {
                                                 Thread {
                                                     try {
                                                         val samples = VideoAudioDecoder.decode16kMono(applicationContext, videoUri, 180)
-                                                        val model = File(filesDir, "ggml-tiny.bin")
-                                                        if (!model.exists() || model.length() < 70L * 1024L * 1024L) {
-                                                            assets.open("models/ggml-tiny.bin").use { input ->
-                                                                model.outputStream().use { output -> input.copyTo(output) }
+                                                        val smallModel = File(filesDir, "ggml-small-q5_1.bin")
+                                                        val model = if (WhisperSmallModelInstaller(smallModel).isInstalled()) smallModel else {
+                                                            val tiny = File(filesDir, "ggml-tiny.bin")
+                                                            if (!tiny.exists() || tiny.length() < 70L * 1024L * 1024L) {
+                                                                assets.open("models/ggml-tiny.bin").use { input ->
+                                                                    tiny.outputStream().use { output -> input.copyTo(output) }
+                                                                }
                                                             }
+                                                            tiny
                                                         }
                                                         val loadStarted = android.os.SystemClock.elapsedRealtime()
                                                         if (!WhisperNative.loadModel(model.absolutePath)) {
@@ -345,11 +387,15 @@ class MainActivity : ComponentActivity() {
                                                 val languageChoice = asrLanguage.ifBlank { "auto" }
                                                 Thread {
                                                     try {
-                                                        val model = File(filesDir, "ggml-tiny.bin")
-                                                        if (!model.exists() || model.length() < 70L * 1024L * 1024L) {
-                                                            assets.open("models/ggml-tiny.bin").use { input ->
-                                                                model.outputStream().use { output -> input.copyTo(output) }
+                                                        val smallModel = File(filesDir, "ggml-small-q5_1.bin")
+                                                        val model = if (WhisperSmallModelInstaller(smallModel).isInstalled()) smallModel else {
+                                                            val tiny = File(filesDir, "ggml-tiny.bin")
+                                                            if (!tiny.exists() || tiny.length() < 70L * 1024L * 1024L) {
+                                                                assets.open("models/ggml-tiny.bin").use { input ->
+                                                                    tiny.outputStream().use { output -> input.copyTo(output) }
+                                                                }
                                                             }
+                                                            tiny
                                                         }
                                                         val loadStarted = android.os.SystemClock.elapsedRealtime()
                                                         if (!WhisperNative.loadModel(model.absolutePath)) {
