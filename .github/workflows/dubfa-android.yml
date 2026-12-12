@@ -87,6 +87,21 @@ jobs:
       - name: Build debug APK
         working-directory: dubfa-ai/android
         run: gradle --no-daemon assembleDebug
+      - name: Verify Android tokenizer native library is packaged
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="dubfa-ai/android/app/build/outputs/apk/debug/app-debug.apk"
+          if ! unzip -l "$APK" | grep -qE 'lib/arm64-v8a/libdjl_tokenizer\\.so        uses: actions/upload-artifact@v4
+        with:
+          name: dubfa-debug-apk
+          path: dubfa-ai/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+; then
+            echo "DJL Android tokenizer native library is missing from the ARM64 APK."
+            unzip -l "$APK" | grep -E 'lib/.*tokenizer' || true
+            exit 1
+          fi
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
