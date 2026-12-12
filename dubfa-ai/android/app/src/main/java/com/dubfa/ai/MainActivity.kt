@@ -429,10 +429,15 @@ class MainActivity : ComponentActivity() {
                                                         translationBusy = false
                                                         translationStatus = "ترجمه تمام شد؛ زمان بارگذاری و اجرا: %.1f ثانیه.".format(Locale.US, elapsed / 1000.0)
                                                     }
-                                                } catch (e: Exception) {
+                                                } catch (e: Throwable) {
+                                                    // UnsatisfiedLinkError/LinkageError are not Exceptions. DJL native
+                                                    // loading failures must be shown in the UI, not crash the app.
+                                                    if (e is VirtualMachineError || e is ThreadDeath) throw e
                                                     runOnUiThread {
                                                         translationBusy = false
-                                                        translationStatus = "آزمایش ترجمه ناموفق بود: " + (e.message ?: e.javaClass.simpleName)
+                                                        translationStatus = "آزمایش ترجمه ناموفق بود (" +
+                                                            e.javaClass.simpleName + "): " +
+                                                            (e.message ?: "جزئیات بیشتری از خطا در دسترس نیست.")
                                                     }
                                                 }
                                             }.start()
