@@ -10,8 +10,8 @@ android {
         applicationId = "com.dubfa.ai.v2"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
         // Target the user's POCO F4 (64-bit ARM) and avoid bundling unused x86/32-bit runtimes.
         ndk { abiFilters += listOf("arm64-v8a") }
         externalNativeBuild { cmake { arguments += listOf("-DWHISPER_ROOT=${rootProject.projectDir.parentFile}/whisper.cpp") } }
@@ -35,6 +35,8 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
     // Hugging Face tokenizer.json support for the SMaLL-100 on-device translation candidate.
-    implementation("ai.djl.huggingface:tokenizers:0.30.0")
+    implementation("ai.djl.huggingface:tokenizers:0.33.0")
+    // DJL native tokenizer build for Android (ARM64); required by HuggingFaceTokenizer.
+    implementation("ai.djl.android:tokenizer-native:0.33.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
