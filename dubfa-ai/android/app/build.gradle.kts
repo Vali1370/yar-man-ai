@@ -14,7 +14,7 @@ android {
         versionName = "0.3.0"
         // Target the user's POCO F4 (64-bit ARM) and avoid bundling unused x86/32-bit runtimes.
         ndk { abiFilters += listOf("arm64-v8a") }
-        externalNativeBuild { cmake { arguments += listOf("-DWHISPER_ROOT=${rootProject.projectDir.parentFile}/whisper.cpp") } }
+        externalNativeBuild { cmake { arguments += listOf("-DWHISPER_ROOT=${rootProject.projectDir.parentFile}/whisper.cpp", "-DANDROID_STL=c++_shared") } }
     }
     buildFeatures { compose = true }
     androidResources { noCompress += "onnx" }
